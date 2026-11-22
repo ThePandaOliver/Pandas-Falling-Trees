@@ -2,6 +2,10 @@ package dev.pandasystems.fallingtrees.tree
 
 import dev.pandasystems.fallingtrees.config.CommonConfig
 import dev.pandasystems.fallingtrees.modId
+import dev.pandasystems.fallingtrees.tree.analysis.AnalysisParams
+import dev.pandasystems.fallingtrees.tree.analysis.TreeAnalysis
+import dev.pandasystems.fallingtrees.tree.analysis.TreeAnalyzer
+import dev.pandasystems.fallingtrees.tree.analysis.TrunkShape
 import dev.pandasystems.pandalib.core.handles.id
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
@@ -26,24 +30,22 @@ object TreeRegistry {
 
 	val BAMBOO: TreeDefinition = TreeDefinition(
 		id = id(modId, "bamboo"),
-		detector = TreeDetectors.COLUMN_ID,
+		shape = TrunkShape.COLUMN,
 		logs = BlockMatcher.ofBlocks(Blocks.BAMBOO)
 	)
 
 	val CACTUS: TreeDefinition = TreeDefinition(
 		id = id(modId, "cactus"),
-		detector = TreeDetectors.COLUMN_ID,
+		shape = TrunkShape.COLUMN,
 		logs = BlockMatcher.ofBlocks(Blocks.CACTUS),
 		decorations = BlockMatcher.ofBlocks(Blocks.CACTUS_FLOWER)
 	)
 
+	/** The stem is the trunk and the cap blocks are the canopy. */
 	val GIANT_MUSHROOM: TreeDefinition = TreeDefinition(
 		id = id(modId, "giant_mushroom"),
-		logs = BlockMatcher.ofBlocks(
-			Blocks.MUSHROOM_STEM,
-			Blocks.RED_MUSHROOM_BLOCK,
-			Blocks.BROWN_MUSHROOM_BLOCK
-		)
+		logs = BlockMatcher.ofBlocks(Blocks.MUSHROOM_STEM),
+		leaves = BlockMatcher.ofBlocks(Blocks.RED_MUSHROOM_BLOCK, Blocks.BROWN_MUSHROOM_BLOCK)
 	)
 
 	val NETHER_FUNGUS: TreeDefinition = TreeDefinition(
@@ -63,14 +65,16 @@ object TreeRegistry {
 			Blocks.SHROOMLIGHT,
 			Blocks.WEEPING_VINES,
 			Blocks.WEEPING_VINES_PLANT
-		)
+		),
+		placedLogs = TreeBlocks.PLACED_LOG_NAMES
 	)
 
 	val CHORUS_PLANT: TreeDefinition = TreeDefinition(
 		id = id(modId, "chorus_plant"),
-		detector = TreeDetectors.CARDINAL_BRANCHING_ID,
+		shape = TrunkShape.CARDINAL_6,
 		logs = BlockMatcher.ofBlocks(Blocks.CHORUS_PLANT),
-		leaves = BlockMatcher.ofBlocks(Blocks.CHORUS_FLOWER)
+		leaves = BlockMatcher.ofBlocks(Blocks.CHORUS_FLOWER),
+		minLeaves = 1
 	)
 
 	val MANGROVE_TREE: TreeDefinition = TreeDefinition(
@@ -83,14 +87,16 @@ object TreeRegistry {
 			Blocks.MANGROVE_ROOTS
 		),
 		leaves = BlockMatcher.ofBlocks(Blocks.MANGROVE_LEAVES) or BlockMatcher.ofTags(BlockTags.LEAVES),
-		decorations = STANDARD_DECORATIONS or BlockMatcher.ofBlocks(Blocks.MANGROVE_PROPAGULE)
+		decorations = STANDARD_DECORATIONS or BlockMatcher.ofBlocks(Blocks.MANGROVE_PROPAGULE),
+		placedLogs = TreeBlocks.PLACED_LOG_NAMES
 	)
 
 	val STANDARD_TREE: TreeDefinition = TreeDefinition(
 		id = id(modId, "standard_tree"),
 		logs = BlockMatcher.ofTags(BlockTags.LOGS, BlockTags.OVERWORLD_NATURAL_LOGS),
 		leaves = BlockMatcher.ofTags(BlockTags.LEAVES, BlockTags.WART_BLOCKS),
-		decorations = STANDARD_DECORATIONS
+		decorations = STANDARD_DECORATIONS,
+		placedLogs = TreeBlocks.PLACED_LOG_NAMES
 	)
 
 	fun register(definition: TreeDefinition): TreeDefinition {
@@ -122,53 +128,57 @@ object TreeRegistry {
 		}
 
 	fun findMatchingDefinitions(state: BlockState, config: CommonConfig): List<TreeDefinition> {
-		val blacklist = BlockMatcher.fromConfigStrings(config.blacklistedBlocks)
-		if (blacklist.matches(state)) return emptyList()
+		val compiled = CompiledConfig.of(config)
+		if (compiled.blacklist.matches(state)) return emptyList()
 
-		val extraLogs = BlockMatcher.fromConfigStrings(config.extraLogBlocks)
 		return definitions.filter { def ->
 			isDefinitionEnabled(def, config) &&
-				(def.logs.matches(state) || (def.id == STANDARD_TREE.id && extraLogs.matches(state)))
+				(def.logs.matches(state) || (def.id == STANDARD_TREE.id && compiled.extraLogs.matches(state)))
 		}
 	}
 
-	fun scanTree(level: BlockGetter, origin: BlockPos, config: CommonConfig): ScannedTree? {
+	/**
+	 * Analyses the tree around [origin], trying each definition that matches the origin block.
+	 * Returns the first definition that makes the tree fall, otherwise the first rejection so callers can explain it.
+	 */
+	fun analyze(
+		level: BlockGetter,
+		origin: BlockPos,
+		config: CommonConfig,
+		lite: Boolean = false
+	): TreeAnalysis? {
+		val compiled = CompiledConfig.of(config)
 		val originState = level.getBlockState(origin)
-		val blacklist = BlockMatcher.fromConfigStrings(config.blacklistedBlocks)
-		if (blacklist.matches(originState)) return null
+		if (compiled.blacklist.matches(originState)) return null
 
-		val extraLogs = BlockMatcher.fromConfigStrings(config.extraLogBlocks)
-		val extraLeaves = BlockMatcher.fromConfigStrings(config.extraLeafBlocks)
-
-		val candidates = findMatchingDefinitions(originState, config)
-		for (definition in candidates) {
-			val effectiveLogs = if (definition.id == STANDARD_TREE.id) {
-				definition.logs or extraLogs
-			} else {
-				definition.logs
-			}
-			val effectiveLeaves = if (definition.hasLeaves) {
-				definition.leaves or extraLeaves
-			} else {
-				BlockMatcher.NONE
-			}
-
-			val context = TreeScanContext(
+		var firstReject: TreeAnalysis? = null
+		for (definition in findMatchingDefinitions(originState, config)) {
+			val isStandard = definition.id == STANDARD_TREE.id
+			val world = MinecraftTreeWorld(
 				level = level,
-				origin = origin,
-				definition = definition,
-				config = config,
-				blacklist = blacklist,
-				effectiveLogs = effectiveLogs,
-				effectiveLeaves = effectiveLeaves
+				config = compiled,
+				logs = if (isStandard) definition.logs or compiled.extraLogs else definition.logs,
+				leaves = if (definition.hasLeaves) definition.leaves or compiled.extraLeaves else BlockMatcher.NONE,
+				decorations = definition.decorations,
+				placedLogs = definition.placedLogs
 			)
-
-			val detector = TreeDetectors.get(definition.detector)
-			val scanned = detector.scan(context)
-			if (scanned != null && scanned.shouldFall(config)) {
-				return scanned
-			}
+			val params = AnalysisParams(
+				shape = definition.shape,
+				hasLeaves = definition.hasLeaves,
+				requireFullGroundSeparation = config.requireFullGroundSeparation,
+				maxTrunkBlocks = config.maxTrunkBlocks,
+				maxLeafBlocks = config.maxLeafBlocks,
+				maxLeafDistance = config.maxLeafDistance,
+				minLeaves = definition.minLeaves ?: config.minLeavesRequired,
+				maxForeignBlocks = config.maxForeignBlocks,
+				treeSeparation = config.treeSeparation,
+				scanRadius = config.maxScanRadius,
+				lite = lite
+			)
+			val result = TreeAnalyzer.analyze(world, origin.asLong(), params)
+			if (result is TreeAnalysis.Fall) return result
+			if (firstReject == null) firstReject = result
 		}
-		return null
+		return firstReject
 	}
 }

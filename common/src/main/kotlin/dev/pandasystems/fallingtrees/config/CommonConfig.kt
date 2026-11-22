@@ -18,7 +18,9 @@ data class CommonConfig(
 
 	// Rules
 	var requireFullGroundSeparation: Boolean = true,
-	var scanBelowOrigin: Boolean = false,
+	var treeSeparation: Boolean = true,
+	var maxScanRadius: Int = 32,
+	var maxForeignBlocks: Int = 6,
 	var maxTrunkBlocks: Int = 256,
 	var maxLeafBlocks: Int = 512,
 	var maxLeafDistance: Int = 6,
@@ -47,5 +49,6 @@ data class CommonConfig(
 	// Custom Block & Tag Extensions
 	var extraLogBlocks: List<String> = emptyList(),
 	var extraLeafBlocks: List<String> = emptyList(),
-	var blacklistedBlocks: List<String> = emptyList()
+	var blacklistedBlocks: List<String> = emptyList(),
+	var extraGroundBlocks: List<String> = emptyList()
 )

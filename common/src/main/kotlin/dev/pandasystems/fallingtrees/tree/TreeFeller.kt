@@ -6,17 +6,21 @@ import dev.pandasystems.fallingtrees.FallingTreesRegistries
 import dev.pandasystems.fallingtrees.entity.TreeEntity
 import dev.pandasystems.pandalib.core.event.ServerPlayerBlockBreakEventContext
 import dev.pandasystems.pandalib.core.event.ServerPlayerEvents
+import dev.pandasystems.fallingtrees.tree.analysis.TreeAnalysis
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
 import net.minecraft.tags.ItemTags
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.decoration.ArmorStand
+import net.minecraft.world.entity.decoration.HangingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -136,9 +140,8 @@ object TreeFeller {
 		if (!canFell) return baseProgress
 
 		val scanned = TreeScanCache.getOrScan(level, pos, config) ?: return baseProgress
-		if (!scanned.shouldFall(config)) return baseProgress
 
-		val extraTrunks = (scanned.totalTrunkBlocks - 1).coerceAtLeast(0).toDouble()
+		val extraTrunks = (scanned.logs.size - 1).coerceAtLeast(0).toDouble()
 		if (extraTrunks <= 0.0) return baseProgress
 
 		val penalty = config.miningSpeedPenaltyPerBlock.toDouble() *
@@ -163,18 +166,18 @@ object TreeFeller {
 
 		if (!canFell) return
 
-		val scanned = TreeRegistry.scanTree(serverLevel, origin, config) ?: return
-		if (!scanned.shouldFall(config)) return
+		val scanned = TreeRegistry.analyze(serverLevel, origin, config) as? TreeAnalysis.Fall ?: return
+		if (hasHangingEntities(serverLevel, scanned)) return
 
 		val tool = player.mainHandItem
-		val maxTrunksByDurability = computeMaxFellableTrunks(tool, scanned.trunkPositions.size, player, config)
-		if (maxTrunksByDurability <= 1 && scanned.leafPositions.isEmpty()) {
+		val maxTrunksByDurability = computeMaxFellableTrunks(tool, scanned.logs.size, player, config)
+		if (maxTrunksByDurability <= 1 && scanned.leaves.isEmpty()) {
 			return
 		}
 
-		val trunksToFell = scanned.trunkPositions.take(maxTrunksByDurability)
-		val leavesToFell = if (config.breakLeavesInstantly) scanned.leafPositions else emptyList()
-		val decorationsToFell = scanned.decorationPositions
+		val trunksToFell = scanned.logs.take(maxTrunksByDurability).map(BlockPos::of)
+		val leavesToFell = if (config.breakLeavesInstantly) scanned.leaves.map(BlockPos::of) else emptyList()
+		val decorationsToFell = scanned.decorations.map(BlockPos::of)
 
 		isFellingTree.set(true)
 		try {
@@ -187,11 +190,35 @@ object TreeFeller {
 				decorations = decorationsToFell,
 				tool = tool,
 				config = config,
-				definition = scanned.definition
+				definition = definitionAt(serverLevel, origin, config)
 			)
 		} finally {
 			isFellingTree.set(false)
 		}
+	}
+
+	/** The origin block is gone by the time the entity is built, so resolve the definition before felling. */
+	private fun definitionAt(level: ServerLevel, origin: BlockPos, config: CommonConfig): TreeDefinition =
+		TreeRegistry.findMatchingDefinitions(level.getBlockState(origin), config).firstOrNull()
+			?: TreeRegistry.STANDARD_TREE
+
+	/** Item frames, armor stands and paintings on a tree mean somebody decorated it. Leave it standing. */
+	private fun hasHangingEntities(level: ServerLevel, tree: TreeAnalysis.Fall): Boolean {
+		var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var minZ = Int.MAX_VALUE
+		var maxX = Int.MIN_VALUE; var maxY = Int.MIN_VALUE; var maxZ = Int.MIN_VALUE
+		for (log in tree.logs) {
+			val p = BlockPos.of(log)
+			minX = minOf(minX, p.x); maxX = maxOf(maxX, p.x)
+			minY = minOf(minY, p.y); maxY = maxOf(maxY, p.y)
+			minZ = minOf(minZ, p.z); maxZ = maxOf(maxZ, p.z)
+		}
+		val box = AABB(
+			minX - 1.0, minY - 1.0, minZ - 1.0,
+			maxX + 2.0, maxY + 2.0, maxZ + 2.0
+		)
+		val hanging = level.getEntitiesOfClass(HangingEntity::class.java, box)
+		if (hanging.isNotEmpty()) return true
+		return level.getEntitiesOfClass(ArmorStand::class.java, box).isNotEmpty()
 	}
 
 	private fun computeMaxFellableTrunks(

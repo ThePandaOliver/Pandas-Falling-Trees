@@ -10,6 +10,10 @@ dependencies {
 	api(libs.pandalib.common)
 }
 
+tasks.test {
+	useJUnitPlatform()
+}
+
 tasks.processResources {
 	exclude("**/*.aup3") // Exclude all audacity files
 
