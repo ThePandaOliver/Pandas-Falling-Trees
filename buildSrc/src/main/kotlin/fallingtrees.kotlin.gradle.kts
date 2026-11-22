@@ -1,11 +1,4 @@
-import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.jvm.tasks.Jar
-import org.gradle.jvm.toolchain.JavaLanguageVersion
-import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.dependencies
-import org.gradle.kotlin.dsl.getByType
-import org.gradle.kotlin.dsl.maven
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 plugins {
@@ -17,7 +10,7 @@ plugins {
 repositories {
 	maven {
 		name = "PandaLibRepo"
-		url = uri("file:///C:/Users/Olive/IdeaProjects/PandaLib/build/repo")
+		url = uri("file:///home/oliver/IdeaProjects/PandaLib/build/repo")
 		content {
 			includeGroup("dev.pandasystems")
 		}
