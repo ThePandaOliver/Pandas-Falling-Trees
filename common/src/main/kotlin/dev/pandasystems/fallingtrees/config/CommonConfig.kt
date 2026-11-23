@@ -39,6 +39,13 @@ data class CommonConfig(
 	var damagePerTrunkBlock: Float = 0.5f,
 	var maxFallingTreeDamage: Float = 20.0f,
 
+	// Falling Physics
+	var treeGravity: Float = 0.08f,
+	var treeBounciness: Float = 0.25f,
+	var treeFriction: Float = 0.8f,
+	var treesReactToExplosions: Boolean = true,
+	var explosionLaunchScale: Float = 1.2f,
+
 	// Built-in Special Flora Support
 	var enableCactus: Boolean = true,
 	var enableBamboo: Boolean = true,

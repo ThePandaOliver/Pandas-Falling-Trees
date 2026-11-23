@@ -1,10 +1,9 @@
 package dev.pandasystems.fallingtrees.client.rendering
 
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.math.Axis
 import dev.pandasystems.fallingtrees.client.rendering.state.TreeRenderState
 import dev.pandasystems.fallingtrees.entity.TreeEntity
-import net.minecraft.client.Minecraft
+import dev.pandasystems.pandalib.core.lifecycle.ClientLifecycle
 import net.minecraft.client.gui.components.debug.DebugScreenEntries
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.SubmitNodeCollector
@@ -16,15 +15,12 @@ import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.world.level.block.RenderShape
 import net.minecraft.world.phys.shapes.Shapes
-import org.joml.Vector3f
 
 class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<TreeEntity, TreeRenderState>(context) {
 	companion object {
 		private val UNIT_BLOCK_SHAPE = Shapes.box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
-		private val PROBE_POINT_SHAPE = Shapes.box(-0.06, -0.06, -0.06, 0.06, 0.06, 0.06)
 
 		private const val COLOR_COLLIDER_BOX = 0xFF00FF00.toInt()
-		private const val COLOR_PROBE_POINT = 0xFFFF2222.toInt()
 	}
 
 	init {
@@ -40,12 +36,11 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 	override fun extractRenderState(entity: TreeEntity, state: TreeRenderState, partialTick: Float) {
 		super.extractRenderState(entity, state, partialTick)
 		state.fallDirection = entity.fallDirection
-		state.fallAngle = entity.getInterpolatedFallAngle(partialTick)
-		state.pivotOffset = entity.pivotOffset
+		entity.getInterpolatedRotation(partialTick, state.rotation)
+		state.centerOfMass = entity.centerOfMass
 		state.colliderOffsets = entity.colliderOffsets
 
-		val mc = Minecraft.getInstance()
-		state.showDebugColliders = mc.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)
+		state.showDebugColliders = ClientLifecycle.instance.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)
 
 		val clientLevel = entity.level() as? ClientLevel
 		val originPos = entity.blockPosition()
@@ -84,14 +79,9 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 
 		poseStack.pushPose()
 
-		val direction = state.fallDirection
-		val rotAxisX = direction.z.toFloat()
-		val rotAxisZ = (-direction.x).toFloat()
-
-		val pivot = state.pivotOffset
-		poseStack.translate(pivot.x, pivot.y, pivot.z)
-		poseStack.mulPose(Axis.of(Vector3f(rotAxisX, 0.0f, rotAxisZ)).rotationDegrees(state.fallAngle))
-		poseStack.translate(-pivot.x, -pivot.y, -pivot.z)
+		val centerOfMass = state.centerOfMass
+		poseStack.mulPose(state.rotation)
+		poseStack.translate(-centerOfMass.x, -centerOfMass.y, -centerOfMass.z)
 
 		for (entry in state.blockRenderStates) {
 			val relativePos = entry.relativePos
@@ -100,28 +90,16 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 			submitNodeCollector.submitMovingBlock(poseStack, entry.movingBlockRenderState, state.outlineColor)
 			poseStack.popPose()
 		}
+		poseStack.popPose()
 
 		if (state.showDebugColliders && state.colliderOffsets.isNotEmpty()) {
 			val linesType = RenderTypes.lines()
-
-			val leadX = direction.x * 0.5
-			val leadZ = direction.z * 0.5
-			val latX = -direction.z * 0.5
-			val latZ = direction.x * 0.5
-
-			val probeDeltas = arrayOf(
-				Triple(leadX, -0.5, leadZ),
-				Triple(leadX + latX, -0.5, leadZ + latZ),
-				Triple(leadX - latX, -0.5, leadZ - latZ),
-				Triple(leadX, 0.5, leadZ),
-				Triple(0.0, -0.5, 0.0),
-				Triple(latX, -0.5, latZ),
-				Triple(-latX, -0.5, -latZ)
-			)
-
+			val moved = org.joml.Vector3f()
 			for (offset in state.colliderOffsets) {
+				moved.set((offset.x - centerOfMass.x).toFloat(), (offset.y - centerOfMass.y).toFloat(), (offset.z - centerOfMass.z).toFloat())
+				state.rotation.transform(moved)
 				poseStack.pushPose()
-				poseStack.translate(offset.x - 0.5, offset.y - 0.5, offset.z - 0.5)
+				poseStack.translate(moved.x.toDouble() - 0.5, moved.y.toDouble() - 0.5, moved.z.toDouble() - 0.5)
 				submitNodeCollector.submitShapeOutline(
 					poseStack,
 					UNIT_BLOCK_SHAPE,
@@ -131,24 +109,8 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 					false
 				)
 				poseStack.popPose()
-
-				for ((first, second, third) in probeDeltas) {
-					poseStack.pushPose()
-					poseStack.translate(offset.x + first, offset.y + second, offset.z + third)
-					submitNodeCollector.submitShapeOutline(
-						poseStack,
-						PROBE_POINT_SHAPE,
-						linesType,
-						COLOR_PROBE_POINT,
-						2.0f,
-						false
-					)
-					poseStack.popPose()
-				}
 			}
 		}
-
-		poseStack.popPose()
 
 		super.submit(state, poseStack, submitNodeCollector, camera)
 	}

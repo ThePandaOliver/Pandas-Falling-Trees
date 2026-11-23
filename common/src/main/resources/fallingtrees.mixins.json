@@ -6,7 +6,8 @@
 	"client": [
 	],
 	"mixins": [
-		"BlockBehaviourMixin"
+		"BlockBehaviourMixin",
+		"ServerExplosionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

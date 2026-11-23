@@ -145,7 +145,8 @@ object TreeRegistry {
 		level: BlockGetter,
 		origin: BlockPos,
 		config: CommonConfig,
-		lite: Boolean = false
+		lite: Boolean = false,
+		detached: Boolean = false
 	): TreeAnalysis? {
 		val compiled = CompiledConfig.of(config)
 		val originState = level.getBlockState(origin)
@@ -175,7 +176,11 @@ object TreeRegistry {
 				scanRadius = config.maxScanRadius,
 				lite = lite
 			)
-			val result = TreeAnalyzer.analyze(world, origin.asLong(), params)
+			val result = if (detached) {
+				TreeAnalyzer.analyzeDetached(world, origin.asLong(), params)
+			} else {
+				TreeAnalyzer.analyze(world, origin.asLong(), params)
+			}
 			if (result is TreeAnalysis.Fall) return result
 			if (firstReject == null) firstReject = result
 		}

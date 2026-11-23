@@ -25,6 +25,8 @@ object FallingTreesRegistries {
 		EntityType.Builder
 			.of(EntityType.EntityFactory(::TreeEntity), MobCategory.MISC)
 			.sized(0.5f, 0.5f)
+			.clientTrackingRange(10)
+			.updateInterval(1)
 			.noSave()
 			.fireImmune()
 			.build(it)

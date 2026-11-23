@@ -235,17 +235,22 @@ object TreeFeller {
 		return requestedTrunks.coerceAtMost(usable.coerceAtLeast(1))
 	}
 
+	/**
+	 * Removes the tree's blocks and spawns the falling entity. [player] is null when no one cut the tree,
+	 * for example when an explosion separated it. Then nobody pays tool damage or exhaustion.
+	 */
 	private fun fellScannedTree(
 		serverLevel: ServerLevel,
-		player: Player,
+		player: Player?,
 		origin: BlockPos,
 		trunks: List<BlockPos>,
 		leaves: List<BlockPos>,
 		decorations: List<BlockPos>,
 		tool: ItemStack,
 		config: CommonConfig,
-		definition: TreeDefinition
-	) {
+		definition: TreeDefinition,
+		fallDirection: Vec3? = null
+	): TreeEntity {
 		val capturedBlocks = LinkedHashMap<BlockPos, BlockState>()
 		val collectedDrops = mutableListOf<Pair<BlockPos, ItemStack>>()
 
@@ -255,7 +260,7 @@ object TreeFeller {
 			addAll(decorations)
 		}
 
-		val canDropItems = !player.isCreative
+		val canDropItems = player?.isCreative != true
 		val toolSnapshot = tool.copy()
 
 		for (pos in allPositions) {
@@ -272,6 +277,15 @@ object TreeFeller {
 					}
 				}
 			}
+		}
+
+		// With full ground separation the block the player mined is simply broken, and the rest falls away
+		// from it. Otherwise it is part of the falling tree. Trees felled by something else keep every block.
+		val brokenOrigin = player != null && config.requireFullGroundSeparation && origin in capturedBlocks
+		val originDrops = mutableListOf<ItemStack>()
+		if (brokenOrigin) {
+			capturedBlocks.remove(origin)
+			collectedDrops.removeIf { (pos, stack) -> (pos == origin).also { if (it) originDrops.add(stack) } }
 		}
 
 		val removalFlags = Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE or Block.UPDATE_SUPPRESS_DROPS
@@ -295,7 +309,7 @@ object TreeFeller {
 		}
 
 		val extraTrunksBroken = (trunks.size - 1).coerceAtLeast(0)
-		if (!player.isCreative && extraTrunksBroken > 0) {
+		if (player != null && !player.isCreative && extraTrunksBroken > 0) {
 			if (!config.disableExtraToolDamage && tool.isDamageableItem) {
 				tool.hurtAndBreak(extraTrunksBroken, player, InteractionHand.MAIN_HAND)
 			}
@@ -304,13 +318,15 @@ object TreeFeller {
 			}
 		}
 
+		for (stack in originDrops) Block.popResource(serverLevel, origin, stack)
+
 		val treeEntity = TreeEntity(FallingTreesRegistries.treeEntity.get(), serverLevel)
-		val fallDirection = player.lookAngle
+		val look = fallDirection ?: player?.lookAngle ?: Vec3(1.0, 0.0, 0.0)
 		treeEntity.initializeTree(
 			origin = origin,
 			blocks = capturedBlocks,
 			drops = collectedDrops,
-			fallDirection = Vec3(fallDirection.x, 0.0, fallDirection.z),
+			fallDirection = Vec3(look.x, 0.0, look.z),
 			definition = definition
 		)
 		serverLevel.addFreshEntity(treeEntity)
@@ -322,6 +338,34 @@ object TreeFeller {
 			SoundSource.BLOCKS,
 			1.0f,
 			0.9f + serverLevel.random.nextFloat() * 0.2f
+		)
+		return treeEntity
+	}
+
+	/**
+	 * Spawns a tree that an explosion left without a connection to the ground. The caller launches it.
+	 */
+	fun fellDetached(
+		serverLevel: ServerLevel,
+		analysis: TreeAnalysis.Fall,
+		definition: TreeDefinition,
+		awayFrom: Vec3,
+		config: CommonConfig
+	): TreeEntity {
+		val origin = BlockPos.of(analysis.origin)
+		val trunks = analysis.logs.map(BlockPos::of)
+		val away = Vec3(origin.x + 0.5 - awayFrom.x, 0.0, origin.z + 0.5 - awayFrom.z)
+		return fellScannedTree(
+			serverLevel = serverLevel,
+			player = null,
+			origin = origin,
+			trunks = trunks,
+			leaves = analysis.leaves.map(BlockPos::of),
+			decorations = analysis.decorations.map(BlockPos::of),
+			tool = ItemStack.EMPTY,
+			config = config,
+			definition = definition,
+			fallDirection = away
 		)
 	}
 }
