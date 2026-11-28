@@ -75,15 +75,15 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 
 	val treeBlocks: MutableMap<BlockPos, BlockState> = LinkedHashMap()
 
-	/** Centres of the collider blocks, in the frame of the block the tree was cut from. For the debug renderer. */
+	/** Centers of the collider blocks. For the debug renderer. */
 	var colliderOffsets: List<Vec3> = emptyList()
 		private set
 
-	/** The hinge point in the frame of the cut block. Fixed once the blocks are known. */
+	/** The hinge point in the frame of the cut block. */
 	var pivotOffset: Vec3 = Vec3.ZERO
 		private set
 
-	/** The tree's balance point in the frame of the cut block. The entity position is this point. */
+	/** The tree's balance point. The entity position is this point. */
 	var centerOfMass: Vec3 = Vec3.ZERO
 		private set
 
@@ -127,7 +127,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	private val point = DoubleArray(3)
 	private var lastSentRotation = Quaternionf()
 
-	// Client only. The server sends a new position and rotation every tick, and the client eases towards them.
+	// Client only
 	private val interpolationHandler = InterpolationHandler(this, 2)
 	private val targetRotation = Quaternionf()
 	private val prevRotation = Quaternionf()
@@ -210,7 +210,6 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 				targetRotation.set(entityData.get(DATA_ROTATION))
 				rotationSteps = 2
 				if (totalTicks == 0) {
-					// First value we see: start there instead of easing in from "standing".
 					prevRotation.set(targetRotation)
 					currentRotation.set(targetRotation)
 				}
@@ -253,7 +252,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		massScale = 0.85f * (22.0f / effectiveMass.coerceAtLeast(10.0f)).pow(0.32f).coerceIn(0.65f, 1.25f)
 		maxSpeedForSize = (MAX_FALL_SPEED.toFloat() * massScale.pow(0.25f)).coerceIn(3.2f, 4.8f)
 
-		// Colliders: structural blocks with an exposed face. Leaves and decorations never collide.
+		// Colliders. Leaves and decorations never collide.
 		val surface = structural.filter { pos -> Direction.entries.any { dir -> pos.relative(dir) !in structural } }
 		var colliders: List<BlockPos> = surface.ifEmpty { structural.toList() }.ifEmpty { treeBlocks.keys.toList() }
 		if (colliders.size > MAX_COLLIDERS) {
@@ -265,7 +264,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		boundsExpand = (maxY - minY + 3).toDouble()
 		boundingBox = makeBoundingBox(position())
 
-		// The hinge sits at the lowest log, not at the lowest vine or other hanging decoration.
+		// The hinge sits at the lowest log.
 		val baseY = structural.minOfOrNull { it.y } ?: minY
 		if (!geometryReady) lockGeometry(structural, baseY)
 		if (!level().isClientSide) physics?.setColliders(colliderArray())
@@ -277,10 +276,12 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	 */
 	private fun lockGeometry(structural: Set<BlockPos>, minY: Int) {
 		val dir = fallDirection
+
 		// The hinge is at the underside of the lowest log. If the block under it is gone the tree drops first.
 		val lowestLog = structural.minOfOrNull { it.y } ?: minY
 		val hingeY = lowestLog
 		val baseTrunks = structural.filter { it.y == lowestLog }
+
 		pivotOffset = if (baseTrunks.isNotEmpty()) {
 			val outermostBase = baseTrunks.maxByOrNull { pos -> pos.x * dir.x + pos.z * dir.z } ?: BlockPos.ZERO
 			Vec3(outermostBase.x + dir.x * 0.5, hingeY.toDouble(), outermostBase.z + dir.z * 0.5)
@@ -296,17 +297,18 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	}
 
 	private fun buildBody(): TreeBody {
-		val centres = DoubleArray(treeBlocks.size * 3)
+		val centers = DoubleArray(treeBlocks.size * 3)
 		val masses = DoubleArray(treeBlocks.size)
+
 		var i = 0
 		for ((rel, state) in treeBlocks) {
-			centres[i * 3] = rel.x.toDouble()
-			centres[i * 3 + 1] = rel.y + 0.5
-			centres[i * 3 + 2] = rel.z.toDouble()
+			centers[i * 3] = rel.x.toDouble()
+			centers[i * 3 + 1] = rel.y + 0.5
+			centers[i * 3 + 2] = rel.z.toDouble()
 			masses[i] = massOf(state)
 			i++
 		}
-		return TreeBody(centres, masses)
+		return TreeBody(centers, masses)
 	}
 
 	private fun colliderArray(): DoubleArray {
@@ -368,31 +370,31 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		}
 
 		val serverLevel = currentLevel as ServerLevel
-		val p = physics
-		if (p == null) {
+		val physics = this.physics
+		if (physics == null) {
 			if (totalTicks > 20) discard()
 			return
 		}
 
 		terrain?.beginTick()
-		ensureBuffers(p.colliderCount)
-		copyPoints(p, prevPoints)
-		p.tick()
-		setPos(p.x, p.y, p.z)
+		ensureBuffers(physics.colliderCount)
+		copyPoints(physics, prevPoints)
+		physics.tick()
+		setPos(physics.x, physics.y, physics.z)
 		boundingBox = makeBoundingBox(position())
-		syncRotation(p)
-		copyPoints(p, curPoints)
+		syncRotation(physics)
+		copyPoints(physics, curPoints)
 
-		val volume = p.consumeImpactVolume()
+		val volume = physics.consumeImpactVolume()
 		if (volume > 0f) {
 			hadImpact = true
 			playImpactSound(serverLevel, volume)
 		}
 
-		if (p.phase != TreePhysics.Phase.ASLEEP) damageEntitiesInPath(serverLevel, p)
+		if (physics.phase != TreePhysics.Phase.ASLEEP) damageEntitiesInPath(serverLevel, physics)
 
-		if (p.finished || totalTicks >= MAX_LIFETIME_TICKS) {
-			onTreeFinish(serverLevel, p)
+		if (physics.finished || totalTicks >= MAX_LIFETIME_TICKS) {
+			onTreeFinish(serverLevel, physics)
 			discard()
 		}
 	}
@@ -414,8 +416,8 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	}
 
 	private fun syncRotation(p: TreePhysics) {
-		val q = p.rotation
-		val next = Quaternionf(q.x.toFloat(), q.y.toFloat(), q.z.toFloat(), q.w.toFloat())
+		val quat = p.rotation
+		val next = Quaternionf(quat.x.toFloat(), quat.y.toFloat(), quat.z.toFloat(), quat.w.toFloat())
 		val difference = abs(next.x - lastSentRotation.x) + abs(next.y - lastSentRotation.y) +
 			abs(next.z - lastSentRotation.z) + abs(next.w - lastSentRotation.w)
 		if (difference > 1.0e-4f) {
@@ -496,25 +498,24 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		return true
 	}
 
-	/** Where the centre of the block at [rel] is in the world right now. */
-	private fun worldCentre(p: TreePhysics, rel: BlockPos, tmp: Vector3d): Vec3 {
-		val com = centerOfMass
-		tmp.set(rel.x - com.x, rel.y + 0.5 - com.y, rel.z - com.z)
-		p.rotation.transform(tmp)
-		return Vec3(p.x + tmp.x, p.y + tmp.y, p.z + tmp.z)
+	/** Where the center of the block at [relative] is in the world right now. */
+	private fun worldCenter(physics: TreePhysics, relative: BlockPos, tmp: Vector3d): Vec3 {
+		tmp.set(relative.x - centerOfMass.x, relative.y + 0.5 - centerOfMass.y, relative.z - centerOfMass.z)
+		physics.rotation.transform(tmp)
+		return Vec3(physics.x + tmp.x, physics.y + tmp.y, physics.z + tmp.z)
 	}
 
 	/** The blast breaks the blocks it reaches, drops the pieces that lost their connection, and throws the rest. */
 	private fun handleExplosion(serverLevel: ServerLevel, center: Vec3, radius: Double) {
-		val p = physics ?: return
+		val physics = this.physics ?: return
 		val tmp = Vector3d()
 
 		var nearest = Double.MAX_VALUE
 		val blasted = ArrayList<BlockPos>()
-		for (rel in treeBlocks.keys) {
-			val d = worldCentre(p, rel, tmp).distanceTo(center)
-			nearest = min(nearest, d)
-			if (d <= radius * 0.9) blasted.add(rel)
+		for (relative in treeBlocks.keys) {
+			val distance = worldCenter(physics, relative, tmp).distanceTo(center)
+			nearest = min(nearest, distance)
+			if (distance <= radius * 0.9) blasted.add(relative)
 		}
 		if (nearest > radius * 2.0) return
 
@@ -524,7 +525,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		}
 		fun popDrops(rel: BlockPos, chance: Double) {
 			val stacks = dropsByPos.remove(rel) ?: return
-			val at = BlockPos.containing(worldCentre(p, rel, tmp))
+			val at = BlockPos.containing(worldCenter(physics, rel, tmp))
 			for (stack in stacks) {
 				if (!stack.isEmpty && serverLevel.random.nextDouble() <= chance) Block.popResource(serverLevel, at, stack)
 			}
@@ -532,16 +533,16 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 
 		if (blasted.isNotEmpty()) {
 			// Vanilla destroys blocks of an explosion with a 1 / radius drop chance.
-			for (rel in blasted) {
-				popDrops(rel, 1.0 / max(1.0, radius))
-				treeBlocks.remove(rel)
+			for (relative in blasted) {
+				popDrops(relative, 1.0 / max(1.0, radius))
+				treeBlocks.remove(relative)
 			}
 			pruneDisconnected(::popDrops)
 		}
 
 		pendingDrops.clear()
-		for ((rel, stacks) in dropsByPos) {
-			val worldPos = originBlock.offset(rel)
+		for ((relative, stacks) in dropsByPos) {
+			val worldPos = originBlock.offset(relative)
 			for (stack in stacks) pendingDrops.add(worldPos to stack)
 		}
 
@@ -559,19 +560,22 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		val structural = treeBlocks.filterValues { isSolidStructuralBlock(it) }.keys
 		val seen = HashSet<BlockPos>()
 		var largest: Set<BlockPos> = emptySet()
+
 		for (start in structural) {
 			if (!seen.add(start)) continue
+
 			val component = HashSet<BlockPos>()
 			val queue = ArrayDeque<BlockPos>()
 			component.add(start)
 			queue.add(start)
+
 			while (queue.isNotEmpty()) {
-				val cur = queue.removeFirst()
+				val current = queue.removeFirst()
 				for (dx in -1..1) for (dy in -1..1) for (dz in -1..1) {
-					val n = cur.offset(dx, dy, dz)
-					if (n in structural && seen.add(n)) {
-						component.add(n)
-						queue.add(n)
+					val next = current.offset(dx, dy, dz)
+					if (next in structural && seen.add(next)) {
+						component.add(next)
+						queue.add(next)
 					}
 				}
 			}
@@ -579,46 +583,46 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		}
 
 		val removed = ArrayList<BlockPos>()
-		for ((rel, state) in treeBlocks) {
+		for ((relative, state) in treeBlocks) {
 			val keep = if (isSolidStructuralBlock(state)) {
-				rel in largest
+				relative in largest
 			} else {
 				// Leaves and decorations only stay while a kept log is close by.
 				largest.any { kept ->
-					abs(kept.x - rel.x) <= 6 && abs(kept.y - rel.y) <= 6 && abs(kept.z - rel.z) <= 6
+					abs(kept.x - relative.x) <= 6 && abs(kept.y - relative.y) <= 6 && abs(kept.z - relative.z) <= 6
 				}
 			}
-			if (!keep) removed.add(rel)
+			if (!keep) removed.add(relative)
 		}
-		for (rel in removed) {
-			popDrops(rel, 1.0)
-			treeBlocks.remove(rel)
+		for (relative in removed) {
+			popDrops(relative, 1.0)
+			treeBlocks.remove(relative)
 		}
 	}
 
 	/**
 	 * Hits the tree with a blast at [center]. The part of the tree nearest to it takes an impulse pointing away
-	 * from the blast, a little upwards. Heavier trees move less, and trees that were hit off-centre spin.
+	 * from the blast, a little upwards. Heavier trees move less, and trees that were hit off-center spin.
 	 */
 	fun launchFromBlast(center: Vec3, radius: Double) {
-		val p = physics ?: return
+		val physics = this.physics ?: return
 		val config = fallingTreesCommonConfig.value
-		val count = p.colliderCount
+		val count = physics.colliderCount
 		if (count == 0) return
 
 		// The collider nearest to the blast takes the hit.
 		var best = 0
 		var bestDist = Double.MAX_VALUE
 		val at = DoubleArray(3)
-		for (i in 0 until count) {
-			p.colliderWorld(i, at)
-			val d = Vec3(at[0], at[1], at[2]).distanceTo(center)
-			if (d < bestDist) {
-				bestDist = d
-				best = i
+		for (idx in 0 until count) {
+			physics.colliderWorld(idx, at)
+			val distance = Vec3(at[0], at[1], at[2]).distanceTo(center)
+			if (distance < bestDist) {
+				bestDist = distance
+				best = idx
 			}
 		}
-		p.colliderWorld(best, at)
+		physics.colliderWorld(best, at)
 
 		val bodyMass = treeMass()
 		val falloff = (1.0 - bestDist / (radius * 2.0)).coerceIn(0.1, 1.0)
@@ -638,7 +642,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		}
 
 		val impulse = speed * bodyMass
-		p.applyImpulse(at[0], at[1], at[2], dx * impulse, dy * impulse, dz * impulse)
+		physics.applyImpulse(at[0], at[1], at[2], dx * impulse, dy * impulse, dz * impulse)
 	}
 
 	private fun treeMass(): Double {
@@ -660,14 +664,14 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		)
 	}
 
-	private fun onTreeFinish(serverLevel: ServerLevel, p: TreePhysics) {
+	private fun onTreeFinish(serverLevel: ServerLevel, physics: TreePhysics) {
 		if (!hadImpact) playImpactSound(serverLevel, 1.0f)
 
 		val tmp = Vector3d()
 		for ((dropPos, stack) in pendingDrops) {
 			if (stack.isEmpty) continue
-			val rel = dropPos.subtract(originBlock)
-			val target = BlockPos.containing(worldCentre(p, rel, tmp))
+			val relative = dropPos.subtract(originBlock)
+			val target = BlockPos.containing(worldCenter(physics, relative, tmp))
 			Block.popResource(serverLevel, target, stack)
 		}
 		pendingDrops.clear()

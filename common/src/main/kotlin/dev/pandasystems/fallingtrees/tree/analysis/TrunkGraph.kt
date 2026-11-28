@@ -81,7 +81,7 @@ internal object TrunkGraph {
 		val owner = HashMap<Long, Int>()
 		val bestCost = HashMap<Long, Double>()
 		val order = HashMap<Long, Int>()
-		val pq = PriorityQueue<Entry>(compareBy<Entry> { it.cost }.thenBy { it.cluster })
+		val pq = PriorityQueue(compareBy<Entry> { it.cost }.thenBy { it.cluster })
 		for (root in roots) {
 			bestCost[root] = 0.0
 			pq.add(Entry(0.0, root, clusterOf.getValue(root), 0))

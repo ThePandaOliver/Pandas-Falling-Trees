@@ -28,7 +28,6 @@ public abstract class ServerExplosionMixin {
 	@Final
 	private float radius;
 
-	/** Once the explosion has broken its blocks, check whether it left a tree without ground. */
 	@Inject(method = "interactWithBlocks", at = @At("TAIL"))
 	private void fallingtrees$launchSeparatedTrees(List<BlockPos> targetBlocks, CallbackInfo ci) {
 		TreeExplosions.INSTANCE.onExplosion(level, center, radius, targetBlocks);

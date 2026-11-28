@@ -40,7 +40,7 @@ data class PhysicsParams(
 /**
  * The movement of one falling tree. One small rigid body with three phases:
  *
- * 1. [Phase.HINGED]: the chop. The tree pivots about the stump edge like a door, until it touches something.
+ * 1. [Phase.HINGED]: the chop. The tree pivots about the stump edge, until it touches something.
  * 2. [Phase.FREE]: a normal physical object. It has a velocity and a spin, gravity pulls it down, and every
  *    block that overlaps the world is pushed back out and stopped, with friction and a little bounce.
  * 3. [Phase.ASLEEP]: it has settled. Nothing moves any more, so it can't start creeping by itself.
@@ -48,7 +48,7 @@ data class PhysicsParams(
  * Positions and velocities are in blocks and blocks per tick. Spin is in radians per tick.
  *
  * All offsets passed in are in the frame of the block the tree was cut from: [colliderOffsets] are
- * the centres of the blocks that collide, [pivot] is the hinge point, and the origin block sits
+ * the centers of the blocks that collide, [pivot] is the hinge point, and the origin block sits
  * at ([originX], [originY], [originZ]) in the world.
  */
 class TreePhysics(
@@ -66,7 +66,6 @@ class TreePhysics(
 	enum class Phase { HINGED, FREE, ASLEEP }
 
 	companion object {
-		/** Collision cubes are as big as the blocks, so a tree lies flush on the ground. */
 		const val HALF = 0.5
 		private const val CONTACT_MARGIN = 0.02
 		private const val SLOP = 0.01
@@ -96,7 +95,6 @@ class TreePhysics(
 	var phase = Phase.HINGED
 		private set
 
-	/** Centre of mass, world position. */
 	var x = originX + body.centerOfMassX
 		private set
 	var y = originY + body.centerOfMassY
@@ -201,23 +199,23 @@ class TreePhysics(
 
 	/** The volume (0 for none) of a hard impact during the last tick. Reading it clears it. */
 	fun consumeImpactVolume(): Float {
-		val v = impactVolume
+		val volume = impactVolume
 		impactVolume = 0f
-		return v
+		return volume
 	}
 
-	/** World position of the centre of collider [i]. */
-	fun colliderWorld(i: Int, out: DoubleArray) {
-		tmp.set(colliderRel[i * 3], colliderRel[i * 3 + 1], colliderRel[i * 3 + 2])
+	/** World position of the center of collider [idx]. */
+	fun colliderWorld(idx: Int, out: DoubleArray) {
+		tmp.set(colliderRel[idx * 3], colliderRel[idx * 3 + 1], colliderRel[idx * 3 + 2])
 		rotation.transform(tmp)
 		out[0] = x + tmp.x
 		out[1] = y + tmp.y
 		out[2] = z + tmp.z
 	}
 
-	/** How fast collider [i] is moving. Spin makes the far end of a tree much faster than its middle. */
-	fun colliderSpeed(i: Int): Double {
-		tmp.set(colliderRel[i * 3], colliderRel[i * 3 + 1], colliderRel[i * 3 + 2])
+	/** How fast collider [idx] is moving. Spin makes the far end of a tree much faster than its middle. */
+	fun colliderSpeed(idx: Int): Double {
+		tmp.set(colliderRel[idx * 3], colliderRel[idx * 3 + 1], colliderRel[idx * 3 + 2])
 		rotation.transform(tmp)
 		val sx = vx + wy * tmp.z - wz * tmp.y
 		val sy = vy + wz * tmp.x - wx * tmp.z
@@ -234,7 +232,7 @@ class TreePhysics(
 	}
 
 	/**
-	 * Hits the tree with an impulse at a world point: it speeds up, and spins if the hit is off-centre.
+	 * Hits the tree with an impulse at a world point: it speeds up, and spins if the hit is off-center.
 	 * Also wakes a sleeping tree.
 	 */
 	fun applyImpulse(px: Double, py: Double, pz: Double, jx: Double, jy: Double, jz: Double) {
@@ -265,7 +263,7 @@ class TreePhysics(
 		}
 	}
 
-	// ---------------------------------------------------------------- hinge
+	// ---- hinge ----
 
 	private fun hingeTick() {
 		hingeTicks++
@@ -336,6 +334,7 @@ class TreePhysics(
 	private fun supportTop(reach: Double): Double {
 		val cx = hingeX - dirX * 0.25
 		val cz = hingeZ - dirZ * 0.25
+
 		topProbe.top = Double.NaN
 		topProbe.limit = hingeY + 0.05
 		terrain.forEachBox(cx - 0.3, hingeY - reach, cz - 0.3, cx + 0.3, hingeY + 0.05, cz + 0.3, topProbe)
@@ -400,7 +399,7 @@ class TreePhysics(
 		return false
 	}
 
-	// ----------------------------------------------------------------- free
+	// ---- free ----
 
 	private fun freeTick() {
 		val speed = sqrt(vx * vx + vy * vy + vz * vz) + sqrt(wx * wx + wy * wy + wz * wz) * maxReach
@@ -586,7 +585,7 @@ class TreePhysics(
 		c.frictionZ = nfz
 	}
 
-	// -------------------------------------------------------------- contacts
+	// ---- contacts ----
 
 	private val solidProbe = object : BoxVisitor {
 		var found = false

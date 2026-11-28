@@ -9,17 +9,17 @@ import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.MobCategory
 
 object FallingTreesRegistries {
-	// Deferred registers
+	// ---- Deferred registers ----
 
 	val soundRegister = DeferredRegistry.create(Registries.SOUND_EVENT)
 	val entityRegister = DeferredRegistry.create(Registries.ENTITY_TYPE)
 
-	// Sound
+	// ---- Sound ----
 
 	val treeFallSound = soundRegister.register(id(modId, "tree_fall")) { SoundEvent.createVariableRangeEvent(it.identifier()) }
 	val treeImpactSound = soundRegister.register(id(modId, "tree_impact")) { SoundEvent.createVariableRangeEvent(it.identifier()) }
 
-	// Entity
+	// ---- Entity ----
 
 	val treeEntity = entityRegister.register(id(modId, "tree")) {
 		EntityType.Builder

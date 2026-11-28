@@ -2,13 +2,13 @@ package dev.pandasystems.fallingtrees.tree.analysis
 
 import kotlin.math.abs
 
-/** Position packing identical to `BlockPos.asLong`, without depending on Minecraft classes. */
+/** Position packing identical to [net.minecraft.core.BlockPos.asLong], without depending on Minecraft classes. */
 internal object Geo {
 	const val DOWN = 0
 	const val UP = 1
 	const val ALL_FACES = 0b111111
 
-	/** Same order as `net.minecraft.core.Direction`: DOWN, UP, NORTH, SOUTH, WEST, EAST. */
+	/** Same order as [net.minecraft.core.Direction]: DOWN, UP, NORTH, SOUTH, WEST, EAST. */
 	val DIRS: Array<IntArray> = arrayOf(
 		intArrayOf(0, -1, 0),
 		intArrayOf(0, 1, 0),
