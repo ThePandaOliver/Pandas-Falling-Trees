@@ -7,7 +7,13 @@ base {
 }
 
 dependencies {
-	api(libs.pandalib.common)
+	api(libs.pandalib.common) {
+		isChanging = true
+	}
+}
+
+kotlin {
+	compilerOptions.freeCompilerArgs.add("-Xlambdas=class")
 }
 
 tasks.test {

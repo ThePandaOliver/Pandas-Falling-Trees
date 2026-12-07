@@ -14,7 +14,7 @@ dependencies {
 	"common"(project(":common")) { isTransitive = false }
 	"shadowCommon"(project(":common")) { isTransitive = false }
 
-	api(libs.pandalib.neoforge)
+	api(libs.pandalib.neoforge) { isChanging = true }
 }
 
 neoForge {

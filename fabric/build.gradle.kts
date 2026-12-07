@@ -12,7 +12,7 @@ dependencies {
 	"common"(project(":common")) { isTransitive = false }
 	"shadowCommon"(project(":common")) { isTransitive = false }
 
-	api(libs.pandalib.fabric)
+	api(libs.pandalib.fabric) { isChanging = true }
 }
 
 loom {

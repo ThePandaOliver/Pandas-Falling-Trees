@@ -8,15 +8,15 @@ plugins {
 }
 
 repositories {
-	maven {
-		name = "PandaLibRepo"
-		url = uri("file:///home/oliver/IdeaProjects/PandaLib/build/repo")
-		content {
-			includeGroup("dev.pandasystems")
-		}
-	}
-	mavenLocal()
-	mavenCentral()
+  maven {
+    name = "PandaLibRepo"
+    url = uri("C:/Users/Olive/IdeaProjects/PandaLib/build/repo")
+    content {
+      includeGroup("dev.pandasystems")
+    }
+  }
+  mavenLocal()
+  mavenCentral()
 }
 
 configurations.configureEach {
