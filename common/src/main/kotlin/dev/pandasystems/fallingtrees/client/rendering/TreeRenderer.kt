@@ -1,20 +1,24 @@
 package dev.pandasystems.fallingtrees.client.rendering
 
 import com.mojang.blaze3d.vertex.PoseStack
+import dev.pandasystems.fallingtrees.client.rendering.state.TreeBlockRenderState
 import dev.pandasystems.fallingtrees.client.rendering.state.TreeRenderState
 import dev.pandasystems.fallingtrees.entity.TreeEntity
 import dev.pandasystems.pandalib.core.lifecycle.ClientLifecycle
 import net.minecraft.client.gui.components.debug.DebugScreenEntries
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.SubmitNodeCollector
-import net.minecraft.client.renderer.block.MovingBlockRenderState
 import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.client.renderer.state.level.CameraRenderState
+import net.minecraft.core.BlockPos
+import net.minecraft.world.level.LightLayer
 import net.minecraft.world.level.block.RenderShape
 import net.minecraft.world.phys.shapes.Shapes
+import org.joml.Vector3f
+import java.util.WeakHashMap
 
 class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<TreeEntity, TreeRenderState>(context) {
 	companion object {
@@ -26,6 +30,9 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 	init {
 		shadowRadius = 0.5f
 	}
+
+	/** Rebuilt only when a tree's blocks change, since working out the light is too slow to do every frame. */
+	private val shapes = WeakHashMap<TreeEntity, TreeShape>()
 
 	override fun createRenderState(): TreeRenderState = TreeRenderState()
 
@@ -43,13 +50,16 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 		state.showDebugColliders = ClientLifecycle.instance.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)
 
 		val clientLevel = entity.level() as? ClientLevel
-		val originPos = entity.blockPosition()
+		val originPos = entity.originBlock
+		val shape = shapes[entity]?.takeIf { it.version == entity.blocksVersion }
+			?: TreeShape(entity.blocksVersion, entity.treeBlocks).also { shapes[entity] = it }
+		val worldCenter = Vector3f()
 
 		val renderList = mutableListOf<TreeRenderState.SingleBlockState>()
 		for ((relPos, blockState) in entity.treeBlocks) {
 			if (blockState.renderShape != RenderShape.MODEL) continue
 
-			val moving = MovingBlockRenderState()
+			val moving = TreeBlockRenderState(shape, originPos)
 			val worldPos = originPos.offset(relPos)
 			moving.randomSeedPos = worldPos
 			moving.blockPos = worldPos
@@ -59,6 +69,16 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 				moving.biome = clientLevel.getBiome(worldPos)
 				moving.cardinalLighting = clientLevel.cardinalLighting()
 				moving.lightEngine = clientLevel.lightEngine
+
+				// The light comes from where the block is now, not from where it stood before the tree fell.
+				val com = state.centerOfMass
+				worldCenter.set((relPos.x - com.x).toFloat(), (relPos.y + 0.5 - com.y).toFloat(), (relPos.z - com.z).toFloat())
+				state.rotation.transform(worldCenter)
+				var lightPos = BlockPos.containing(state.x + worldCenter.x, state.y + worldCenter.y, state.z + worldCenter.z)
+				// Leaves can clip into the ground, where it is pitch black.
+				if (clientLevel.getBlockState(lightPos).isSolidRender) lightPos = lightPos.above()
+				moving.worldSkyLight = clientLevel.getBrightness(LightLayer.SKY, lightPos)
+				moving.worldBlockLight = clientLevel.getBrightness(LightLayer.BLOCK, lightPos)
 			}
 
 			renderList.add(TreeRenderState.SingleBlockState(relPos, moving))

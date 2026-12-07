@@ -41,7 +41,7 @@ import kotlin.math.sqrt
 
 /**
  * A falling tree. The server runs [TreePhysics] and syncs the pose to the clients, which only render it.
- * The entity's position is the tree's centre of mass. Collisions never involve leaves.
+ * The entity's position is the tree's center of mass. Collisions never involve leaves.
  */
 class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	companion object {
@@ -56,6 +56,9 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 
 		val DATA_ROTATION: EntityDataAccessor<Quaternionfc> =
 			SynchedEntityData.defineId(TreeEntity::class.java, EntityDataSerializers.QUATERNION)
+
+		val DATA_ORIGIN: EntityDataAccessor<BlockPos> =
+			SynchedEntityData.defineId(TreeEntity::class.java, EntityDataSerializers.BLOCK_POS)
 
 		private const val MAX_FALL_SPEED = 4.2
 		private const val MAX_LIFETIME_TICKS = 400
@@ -96,8 +99,14 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	private var maxSpeedForSize: Float = MAX_FALL_SPEED.toFloat()
 	private var boundsExpand = 0.0
 
-	/** The block the tree was cut from. Drop positions are stored relative to it. */
-	private var originBlock: BlockPos = BlockPos.ZERO
+	/** The block the tree was cut from. Drop positions and [treeBlocks] are stored relative to it. */
+	var originBlock: BlockPos
+		get() = entityData.get(DATA_ORIGIN)
+		private set(value) = entityData.set(DATA_ORIGIN, value)
+
+	/** Goes up every time the client receives a new set of blocks, so the renderer knows to redo its caches. */
+	var blocksVersion = 0
+		private set
 
 	val pendingDrops: MutableList<Pair<BlockPos, ItemStack>> = mutableListOf()
 
@@ -185,6 +194,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		entityData.define(DATA_BLOCKS_STRING, "")
 		entityData.define(DATA_TREE_DEFINITION_ID, "")
 		entityData.define(DATA_ROTATION, Quaternionf())
+		entityData.define(DATA_ORIGIN, BlockPos.ZERO)
 	}
 
 	override fun onSyncedDataUpdated(accessor: EntityDataAccessor<*>) {
@@ -194,6 +204,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 				val encoded = entityData.get(DATA_BLOCKS_STRING)
 				treeBlocks.clear()
 				treeBlocks.putAll(decodeBlocksFromString(encoded))
+				blocksVersion++
 				rebuildGeometryBounds()
 			}
 
