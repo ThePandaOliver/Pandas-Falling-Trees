@@ -7,6 +7,7 @@ class FallingTreesMain {
 	init {
 		instance = this
 		initConfigs()
+		initializeEventHandler()
 		FallingTreesRegistries.register()
 		TreeFeller.init()
 	}
