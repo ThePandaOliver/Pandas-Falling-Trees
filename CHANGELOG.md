@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.1]
+
+- Properly bundled dependencies.
+- Fixed what java version the mod is compiled with.
+
 ## [1.0.0]
 
 A ground-up rewrite of Panda's Falling Trees featuring real-time rigid-body tree physics, explosion interactions, a new tree analysis pipeline, and support for Minecraft 26.2.
