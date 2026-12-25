@@ -14,7 +14,7 @@ shadow = "9.6.1"
 publish-mod = "2.2.1"
 fabric-loom = "1.20.2"
 neoforge-moddev = "2.0.151"
-pandalib = "1.0.0-SNAPSHOT"
+pandalib = "1.0.0+26.4.1"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
