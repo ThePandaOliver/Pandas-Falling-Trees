@@ -7,8 +7,28 @@ on:
         description: "Dry run (build & validate without publishing, tagging, or posting to Discord)"
         type: boolean
         default: true
+      publish_curseforge:
+        description: "Publish to CurseForge"
+        type: boolean
+        default: true
+      publish_modrinth:
+        description: "Publish to Modrinth"
+        type: boolean
+        default: true
+      publish_cloudsmith:
+        description: "Publish Maven release to Cloudsmith"
+        type: boolean
+        default: true
+      create_github_release:
+        description: "Create GitHub Release & tag"
+        type: boolean
+        default: true
       announce_discord:
         description: "Send a single summary announcement to Discord"
+        type: boolean
+        default: true
+      sync_readme:
+        description: "Sync README.md to Modrinth & generate CurseForge README"
         type: boolean
         default: true
 
@@ -82,9 +102,12 @@ jobs:
         run: kotlinc -script .ci-scripts/.github/scripts/extract-changelog.main.kts
 
       - name: Build and publish to CurseForge & Modrinth
+        if: ${{ inputs.publish_curseforge != false || inputs.publish_modrinth != false }}
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          PUBLISH_CURSEFORGE: ${{ inputs.publish_curseforge != false && 'true' || 'false' }}
+          PUBLISH_MODRINTH: ${{ inputs.publish_modrinth != false && 'true' || 'false' }}
           PUBLISH_DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
           CLOUDSMITH_RELEASES_URL: ${{ secrets.CLOUDSMITH_RELEASES_URL }}
           CLOUDSMITH_SNAPSHOTS_URL: ${{ secrets.CLOUDSMITH_SNAPSHOTS_URL }}
@@ -96,7 +119,7 @@ jobs:
           ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Publish Maven release to Cloudsmith
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && inputs.publish_cloudsmith != false }}
         env:
           CLOUDSMITH_URL: ${{ secrets.CLOUDSMITH_RELEASES_URL || secrets.CLOUDSMITH_URL }}
           CLOUDSMITH_USER: ${{ secrets.CLOUDSMITH_USER }}
@@ -111,7 +134,7 @@ jobs:
 
       - name: Create GitHub Release
         id: gh_release
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && inputs.create_github_release != false }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -163,7 +186,7 @@ jobs:
   sync-readme:
     name: Sync Modrinth README
     needs: publish
-    if: ${{ success() && inputs.dry_run == false }}
+    if: ${{ success() && inputs.dry_run == false && inputs.sync_readme != false }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout master
