@@ -32,7 +32,7 @@ on:
         type: boolean
         default: true
       force_branches:
-        description: "Optional: space-separated branches to force (or 'all'), ignoring existing tags"
+        description: "Branches to run (e.g. 'mc/1.20.1', 'master mc/1.21.1', or 'all'). Blank = auto-detect"
         type: string
         default: ""
 
@@ -144,9 +144,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          shopt -s nullglob
+          JARS=()
+          for f in fabric/build/libs/fallingtrees-fabric-*.jar neoforge/build/libs/fallingtrees-neoforge-*.jar forge/build/libs/fallingtrees-forge-*.jar; do
+            [[ "$f" == *-dev.jar || "$f" == *-sources.jar ]] && continue
+            JARS+=("$f")
+          done
           gh release create "${{ matrix.tag }}" \
-            fabric/build/libs/fallingtrees-fabric-*.jar \
-            neoforge/build/libs/fallingtrees-neoforge-*.jar \
+            "${JARS[@]}" \
             --target "${{ matrix.branch }}" \
             --title "Panda's Falling Trees ${{ matrix.mod_version }} (MC ${{ matrix.mc_version }})" \
             --notes-file release_changelog.md
