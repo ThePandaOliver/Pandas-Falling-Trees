@@ -1,7 +1,7 @@
 package dev.pandasystems.fallingtrees.tree
 
 import dev.pandasystems.fallingtrees.config.CommonConfig
-import dev.pandasystems.fallingtrees.config.fallingTreesCommonConfig
+import dev.pandasystems.fallingtrees.config.fallingTreesConfig
 import dev.pandasystems.fallingtrees.FallingTreesRegistries
 import dev.pandasystems.fallingtrees.entity.TreeEntity
 import dev.pandasystems.pandalib.core.event.ServerPlayerBlockBreakEventContext
@@ -132,7 +132,7 @@ object TreeFeller {
 	): Float {
 		if (baseProgress <= 0f) return baseProgress
 
-		val config = fallingTreesCommonConfig.value
+		val config = fallingTreesConfig.value
 		if (TreeRegistry.findMatchingDefinitions(state, config).isEmpty()) return baseProgress
 
 		val canFell = canPlayerTriggerFell(player, config, pos)
@@ -157,7 +157,7 @@ object TreeFeller {
 		val serverLevel = context.level as? ServerLevel ?: return
 		val player = context.player
 		val origin = context.pos
-		val config = fallingTreesCommonConfig.value
+		val config = fallingTreesConfig.value
 
 		TreeScanCache.invalidate(serverLevel, origin)
 

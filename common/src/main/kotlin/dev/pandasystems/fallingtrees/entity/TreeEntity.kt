@@ -1,7 +1,7 @@
 package dev.pandasystems.fallingtrees.entity
 
 import dev.pandasystems.fallingtrees.FallingTreesRegistries
-import dev.pandasystems.fallingtrees.config.fallingTreesCommonConfig
+import dev.pandasystems.fallingtrees.config.fallingTreesConfig
 import dev.pandasystems.fallingtrees.tree.TreeDefinition
 import dev.pandasystems.fallingtrees.tree.TreeRegistry
 import dev.pandasystems.pandalib.core.handles.Identifier
@@ -333,7 +333,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	}
 
 	private fun createPhysics(body: TreeBody, dir: Vec3) {
-		val config = fallingTreesCommonConfig.value
+		val config = fallingTreesConfig.value
 		val newTerrain = MinecraftTerrain(level())
 		terrain = newTerrain
 		val created = TreePhysics(
@@ -438,7 +438,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	}
 
 	private fun damageEntitiesInPath(serverLevel: ServerLevel, p: TreePhysics) {
-		val config = fallingTreesCommonConfig.value
+		val config = fallingTreesConfig.value
 		val count = p.colliderCount
 		if (!config.enableFallingTreeDamage || count == 0) return
 
@@ -501,7 +501,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	// ---- explosions ----
 
 	override fun ignoreExplosion(explosion: Explosion): Boolean {
-		if (!fallingTreesCommonConfig.value.treesReactToExplosions) return false
+		if (!fallingTreesConfig.value.treesReactToExplosions) return false
 		val serverLevel = level() as? ServerLevel ?: return true
 		if (lastExplosion === explosion) return true
 		lastExplosion = explosion
@@ -617,7 +617,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	 */
 	fun launchFromBlast(center: Vec3, radius: Double) {
 		val physics = this.physics ?: return
-		val config = fallingTreesCommonConfig.value
+		val config = fallingTreesConfig.value
 		val count = physics.colliderCount
 		if (count == 0) return
 

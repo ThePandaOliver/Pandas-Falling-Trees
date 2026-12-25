@@ -1,6 +1,6 @@
 package dev.pandasystems.fallingtrees.tree
 
-import dev.pandasystems.fallingtrees.config.fallingTreesCommonConfig
+import dev.pandasystems.fallingtrees.config.fallingTreesConfig
 import dev.pandasystems.fallingtrees.tree.analysis.TreeAnalysis
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -15,7 +15,7 @@ object TreeExplosions {
 	private const val MAX_TREES = 8
 
 	fun onExplosion(level: ServerLevel, center: Vec3, radius: Float, blown: List<BlockPos>) {
-		val config = fallingTreesCommonConfig.value
+		val config = fallingTreesConfig.value
 		if (!config.treesReactToExplosions || blown.isEmpty()) return
 
 		val handled = HashSet<Long>()
