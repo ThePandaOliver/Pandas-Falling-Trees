@@ -47,4 +47,5 @@ jobs:
             echo "Cloudsmith secrets not set, skipping."
             exit 0
           fi
+          chmod +x gradlew
           ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ steps.ver.outputs.version }}"
