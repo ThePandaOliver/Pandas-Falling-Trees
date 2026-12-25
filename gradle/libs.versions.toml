@@ -32,7 +32,7 @@ autoService-annotations = { module = "com.google.auto.service:auto-service-annot
 
 pandalib-common = { module = "dev.pandasystems:pandalib-common", version.ref = "pandalib" }
 pandalib-fabric = { module = "dev.pandasystems:pandalib-fabric", version.ref = "pandalib" }
-pandalib-neoforge = { module = "dev.pandasystems:pandalib-neoforge", version.ref = "pandalib" }
+pandalib-forge = { module = "dev.pandasystems:pandalib-forge", version.ref = "pandalib" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -41,4 +41,4 @@ shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 publish-mod = { id = "me.modmuss50.mod-publish-plugin", version.ref = "publish-mod" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 fabric-loom = { id = "net.fabricmc.fabric-loom-remap", version.ref = "fabric-loom" }
-neoforge-moddev = { id = "net.neoforged.moddev", version.ref = "neoforge-moddev" }
+neoforge-moddev = { id = "net.neoforged.moddev.legacyforge", version.ref = "neoforge-moddev" }

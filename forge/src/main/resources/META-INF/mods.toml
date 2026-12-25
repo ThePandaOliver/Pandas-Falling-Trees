@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "*"
+loaderVersion = "[47,)"
 issueTrackerURL = "https://github.com/ThePandaOliver/Pandas-Falling-Trees/issues"
 license = "${mod_license}"
 
@@ -12,25 +12,22 @@ description = "${mod_description}"
 iconFile = "assets/${mod_id}/icon.png"
 
 [[dependencies."${mod_id}"]]
-modId = "neoforge"
-type = "required"
-versionRange = "[${neoforge_version},)"
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
 modId = "minecraft"
-type = "required"
-versionRange = "[${minecraft_version},)"
+mandatory = true
+versionRange = "[${minecraft_version},1.21)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
 modId = "pandalib"
-type = "required"
+mandatory = true
 versionRange = "*"
 ordering = "AFTER"
 side = "BOTH"
-
-[[mixins]]
-config = "${mod_id}.mixins.json"

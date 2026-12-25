@@ -148,7 +148,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		isNoGravity = true
 	}
 
-	override fun lerpTo(x: Double, y: Double, z: Double, yRot: Float, xRot: Float, steps: Int) {
+	override fun lerpTo(x: Double, y: Double, z: Double, yRot: Float, xRot: Float, steps: Int, teleport: Boolean) {
 		lerpX = x
 		lerpY = y
 		lerpZ = z
@@ -195,7 +195,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		entityData.set(DATA_BLOCKS_STRING, encodeBlocksToString(treeBlocks))
 	}
 
-	override fun defineSynchedData(entityData: SynchedEntityData.Builder) {
+	override fun defineSynchedData() {
 		entityData.define(DATA_FALL_DIRECTION, Vector3f(1f, 0f, 0f))
 		entityData.define(DATA_BLOCKS_STRING, "")
 		entityData.define(DATA_TREE_DEFINITION_ID, "")
@@ -510,13 +510,13 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 
 	// ---- explosions ----
 
-	override fun ignoreExplosion(explosion: Explosion): Boolean {
-		if (!fallingTreesConfig.value.treesReactToExplosions) return false
-		val serverLevel = level() as? ServerLevel ?: return true
-		if (lastExplosion === explosion) return true
+	override fun ignoreExplosion(): Boolean = fallingTreesConfig.value.treesReactToExplosions
+
+	fun onExplosion(serverLevel: ServerLevel, explosion: Explosion, center: Vec3, radius: Double) {
+		if (!fallingTreesConfig.value.treesReactToExplosions) return
+		if (lastExplosion === explosion) return
 		lastExplosion = explosion
-		handleExplosion(serverLevel, explosion.center(), explosion.radius().toDouble())
-		return true
+		handleExplosion(serverLevel, center, radius)
 	}
 
 	/** Where the center of the block at [relative] is in the world right now. */

@@ -6,7 +6,7 @@ plugins {
 	id("fallingtrees.kotlin")
 	id("com.google.devtools.ksp")
 	id("com.gradleup.shadow")
-	id("net.neoforged.moddev")
+	id("net.neoforged.moddev.legacyforge")
 }
 
 val common = configurations.create("common") {
@@ -19,10 +19,8 @@ val shadowCommon = configurations.create("shadowCommon") {
 	isCanBeConsumed = false
 }
 
-neoForge {
-	enable {
-		version = project.property("neoforge_version") as String
-	}
+legacyForge {
+	version = project.property("forge_version") as String
 }
 
 configurations.named("compileClasspath").configure {
@@ -45,23 +43,17 @@ tasks.named<Jar>("jar") {
 
 val shadowJarTask = tasks.named<ShadowJar>("shadowJar") {
 	configurations = listOf(shadowCommon)
-	archiveClassifier.set("")
+	archiveClassifier.set("dev-shadow")
 	mergeServiceFiles()
 	from(tasks.named("jarJar"))
 }
 
-configurations.named("apiElements").configure {
-	outgoing.artifacts.clear()
-	outgoing.artifact(shadowJarTask)
-}
-
-configurations.named("runtimeElements").configure {
-	outgoing.artifacts.clear()
-	outgoing.artifact(shadowJarTask)
+val reobfJarTask = tasks.named<Jar>("reobfJar") {
+	archiveClassifier.set("")
 }
 
 tasks.named("assemble") {
 	dependsOn(shadowJarTask)
 }
 
-setPrimaryBuildArchive(shadowJarTask)
+setPrimaryBuildArchive(reobfJarTask)

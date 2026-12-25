@@ -1,11 +1,11 @@
 plugins {
-	id("fallingtrees.neoforge")
+	id("fallingtrees.forge")
 }
 
 evaluationDependsOn(":common")
 
 base {
-	archivesName.set("fallingtrees-neoforge")
+	archivesName.set("fallingtrees-forge")
 }
 
 val commonMainSourceSet = project(":common").extensions.getByType<SourceSetContainer>()["main"]
@@ -14,21 +14,21 @@ dependencies {
 	"common"(project(":common")) { isTransitive = false }
 	"shadowCommon"(project(":common")) { isTransitive = false }
 
-	api(libs.pandalib.neoforge) { isChanging = true }
+	modApi(libs.pandalib.forge) { isChanging = true }
 }
 
-neoForge {
+legacyForge {
 	runs {
 		create("client") {
 			client()
-			ideName = "NeoForge Client"
-			ideFolderName = "NeoForge"
+			ideName = "Forge Client"
+			ideFolderName = "Forge"
 			gameDirectory.set(rootProject.file(".runs/client"))
 		}
 		create("server") {
 			server()
-			ideName = "NeoForge Server"
-			ideFolderName = "NeoForge"
+			ideName = "Forge Server"
+			ideFolderName = "Forge"
 			gameDirectory.set(rootProject.file(".runs/server"))
 		}
 	}
@@ -50,12 +50,12 @@ tasks.processResources {
 		"mod_authors" to project.property("mod_authors"),
 		"mod_license" to project.property("mod_license"),
 		"minecraft_version" to project.property("minecraft_version"),
-		"neoforge_version" to project.property("neoforge_version")
+		"forge_version" to project.property("forge_version")
 	)
 	inputs.properties(replaceProperties)
-	filesMatching(listOf("META-INF/neoforge.mods.toml", "pack.mcmeta")) {
+	filesMatching(listOf("META-INF/mods.toml", "pack.mcmeta")) {
 		expand(replaceProperties)
 	}
 }
 
-configureFallingTreesPublishing("fallingtrees-neoforge")
+configureFallingTreesPublishing("fallingtrees-forge")

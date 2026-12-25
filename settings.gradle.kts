@@ -17,4 +17,4 @@ rootProject.name = "FallingTrees"
 
 include("common")
 include("fabric")
-include("neoforge")
+include("forge")

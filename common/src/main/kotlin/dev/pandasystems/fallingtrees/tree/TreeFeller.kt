@@ -11,7 +11,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
 import net.minecraft.tags.ItemTags
-import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.decoration.HangingEntity
 import net.minecraft.world.entity.player.Player
@@ -311,7 +311,7 @@ object TreeFeller {
 		val extraTrunksBroken = (trunks.size - 1).coerceAtLeast(0)
 		if (player != null && !player.isCreative && extraTrunksBroken > 0) {
 			if (!config.disableExtraToolDamage && tool.isDamageableItem) {
-				tool.hurtAndBreak(extraTrunksBroken, player, EquipmentSlot.MAINHAND)
+				tool.hurtAndBreak(extraTrunksBroken, player) { it.broadcastBreakEvent(InteractionHand.MAIN_HAND) }
 			}
 			if (!config.disableExtraFoodExhaustion && config.exhaustionPerBlock > 0f) {
 				player.causeFoodExhaustion(extraTrunksBroken * config.exhaustionPerBlock)
