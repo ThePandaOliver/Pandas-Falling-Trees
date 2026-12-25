@@ -12,8 +12,8 @@ autoService-annotations = "1.1.1"
 
 shadow = "9.6.1"
 publish-mod = "2.2.1"
-fabric-loom = "1.19-SNAPSHOT"
-neoforge-moddev = "2.0.146"
+fabric-loom = "1.20.2"
+neoforge-moddev = "2.0.151"
 pandalib = "1.0.0-SNAPSHOT"
 
 [libraries]

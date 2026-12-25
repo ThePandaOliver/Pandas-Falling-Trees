@@ -36,7 +36,7 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 
 	override fun createRenderState(): TreeRenderState = TreeRenderState()
 
-	override fun shouldRender(entity: TreeEntity, culler: Frustum, camX: Double, camY: Double, camZ: Double): Boolean {
+	override fun shouldRender(entity: TreeEntity, culler: Frustum, camX: Double, camY: Double, camZ: Double, partialTicks: Float): Boolean {
 		return true
 	}
 
@@ -100,7 +100,7 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 		poseStack.pushPose()
 
 		val centerOfMass = state.centerOfMass
-		poseStack.mulPose(state.rotation)
+		poseStack.rotate(state.rotation)
 		poseStack.translate(-centerOfMass.x, -centerOfMass.y, -centerOfMass.z)
 
 		for (entry in state.blockRenderStates) {
