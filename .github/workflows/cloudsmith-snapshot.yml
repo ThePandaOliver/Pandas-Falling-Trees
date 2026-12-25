@@ -1,0 +1,46 @@
+name: Publish Cloudsmith Snapshots
+
+on:
+  push:
+    branches:
+      - master
+      - "mc/*"
+  workflow_dispatch:
+
+# Cancel superseded snapshot builds on the same branch
+concurrency:
+  group: cloudsmith-snapshot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish-snapshot:
+    name: Publish Snapshot to Cloudsmith
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute snapshot version
+        id: ver
+        run: |
+          MOD_VERSION=$(grep -E '^mod_version\s*=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
+          MC_VERSION=$(grep -E '^minecraft_version\s*=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
+          BASE_VERSION="${MOD_VERSION%-SNAPSHOT}"
+          echo "version=${BASE_VERSION}+${MC_VERSION}-SNAPSHOT" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Maven artifacts to Cloudsmith (Snapshots)
+        if: ${{ secrets.CLOUDSMITH_API_KEY != '' }}
+        env:
+          CLOUDSMITH_URL: ${{ secrets.CLOUDSMITH_SNAPSHOTS_URL || secrets.CLOUDSMITH_URL }}
+          CLOUDSMITH_USER: ${{ secrets.CLOUDSMITH_USER }}
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        run: ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ steps.ver.outputs.version }}"
