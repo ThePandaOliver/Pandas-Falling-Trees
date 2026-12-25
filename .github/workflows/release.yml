@@ -77,6 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
     steps:
       - name: Checkout ${{ matrix.branch }}
@@ -122,7 +123,7 @@ jobs:
           CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+          ./gradlew publishMods --max-workers=2 -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Publish Maven release to Cloudsmith
         if: ${{ inputs.dry_run == false && inputs.publish_cloudsmith != false }}
@@ -136,7 +137,7 @@ jobs:
             exit 0
           fi
           chmod +x gradlew
-          ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+          ./gradlew publishAllPublicationsToCloudsmithRepository --max-workers=2 -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Create GitHub Release
         id: gh_release
