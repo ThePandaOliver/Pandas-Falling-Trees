@@ -8,15 +8,40 @@ plugins {
 }
 
 repositories {
-  maven {
-    name = "PandaLibRepo"
-    url = uri("C:/Users/Olive/IdeaProjects/PandaLib/build/repo")
-    content {
-      includeGroup("dev.pandasystems")
-    }
-  }
-  mavenLocal()
-  mavenCentral()
+	val localPandaLibRepo = rootProject.file("../PandaLib/build/repo")
+	if (localPandaLibRepo.isDirectory) {
+		maven {
+			name = "PandaLibLocalRepo"
+			url = localPandaLibRepo.toURI()
+			content {
+				includeGroup("dev.pandasystems")
+			}
+		}
+	}
+
+	listOfNotNull(
+		providers.environmentVariable("CLOUDSMITH_RELEASES_URL").orNull?.trim()?.takeIf { it.isNotEmpty() },
+		providers.environmentVariable("CLOUDSMITH_SNAPSHOTS_URL").orNull?.trim()?.takeIf { it.isNotEmpty() },
+		providers.environmentVariable("CLOUDSMITH_URL").orNull?.trim()?.takeIf { it.isNotEmpty() },
+	).distinct().forEachIndexed { idx, repoUrl ->
+		maven {
+			name = "Cloudsmith$idx"
+			url = uri(repoUrl)
+			val apiKey = providers.environmentVariable("CLOUDSMITH_API_KEY").orNull?.trim().orEmpty()
+			if (apiKey.isNotEmpty()) {
+				credentials {
+					username = providers.environmentVariable("CLOUDSMITH_USER").orElse("token").get()
+					password = apiKey
+				}
+			}
+			content {
+				includeGroup("dev.pandasystems")
+			}
+		}
+	}
+
+	mavenLocal()
+	mavenCentral()
 }
 
 configurations.configureEach {
