@@ -74,26 +74,55 @@ if (metaFiles.isEmpty()) {
 	exitProcess(0)
 }
 
-val embeds = metaFiles.take(10).map { file ->
+data class ReleaseMeta(
+	val modVersion: String,
+	val mcVersion: String,
+	val changelog: String,
+	val githubUrl: String,
+)
+
+val releases = metaFiles.map { file ->
 	val raw = file.readText()
-	val modVersion = extractJsonString(raw, "mod_version")
-	val mcVersion = extractJsonString(raw, "mc_version")
-	val changelog = extractJsonString(raw, "changelog")
-	val githubUrl = extractJsonString(raw, "github_url")
+	ReleaseMeta(
+		modVersion = extractJsonString(raw, "mod_version"),
+		mcVersion = extractJsonString(raw, "mc_version"),
+		changelog = extractJsonString(raw, "changelog"),
+		githubUrl = extractJsonString(raw, "github_url"),
+	)
+}
+
+// Group releases that share the same mod_version + changelog into one embed so we don't repeat identical changelogs
+val grouped = releases.groupBy { it.modVersion to it.changelog }.values.take(10)
+val maxDescPerEmbed = (5000 / grouped.size).coerceIn(300, 3500)
+
+val embeds = grouped.map { group ->
+	val first = group.first()
+	val mcVersions = group.map { it.mcVersion }.joinToString(", ")
+	val title = "Panda's Falling Trees ${first.modVersion} — Minecraft $mcVersions"
 
 	val links = buildList {
-		if (githubUrl.isNotEmpty()) add("[GitHub]($githubUrl)")
+		val ghLinks = group.mapNotNull { r -> r.githubUrl.takeIf { it.isNotEmpty() }?.let { r.mcVersion to it } }
+		if (ghLinks.size == 1) {
+			add("[GitHub](${ghLinks.first().second})")
+		} else if (ghLinks.size > 1) {
+			add("GitHub: " + ghLinks.joinToString(", ") { (mc, url) -> "[$mc]($url)" })
+		}
 		if (mrSlug.isNotEmpty()) add("[Modrinth](https://modrinth.com/mod/$mrSlug)")
 		if (cfSlug.isNotEmpty()) add("[CurseForge](https://www.curseforge.com/minecraft/mc-mods/$cfSlug)")
 	}
 
-	var desc = if (changelog.length > 3500) changelog.take(3500) + "\n..." else changelog
-	if (links.isNotEmpty()) {
-		desc += "\n\n" + links.joinToString(" • ")
+	val linkFooter = if (links.isNotEmpty()) "\n\n" + links.joinToString(" • ") else ""
+	val maxChangelogLen = (maxDescPerEmbed - linkFooter.length).coerceAtLeast(200)
+	var desc = if (first.changelog.length > maxChangelogLen) {
+		first.changelog.take(maxChangelogLen - 4).trimEnd() + "\n..."
+	} else {
+		first.changelog
 	}
+	desc += linkFooter
 
-	val urlField = if (githubUrl.isNotEmpty()) """"url":${jsonEscape(githubUrl)},""" else ""
-	"""{"title":${jsonEscape("Panda's Falling Trees $modVersion — Minecraft $mcVersion")},$urlField"description":${jsonEscape(desc)},"color":5763719,"footer":{"text":"Fabric & NeoForge"}}"""
+	val primaryUrl = first.githubUrl
+	val urlField = if (primaryUrl.isNotEmpty()) """"url":${jsonEscape(primaryUrl)},""" else ""
+	"""{"title":${jsonEscape(title)},$urlField"description":${jsonEscape(desc)},"color":5763719,"footer":{"text":"Fabric, NeoForge & Forge"}}"""
 }
 
 val payload = """{"embeds":[${embeds.joinToString(",")}]}"""
