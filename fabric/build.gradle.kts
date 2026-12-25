@@ -54,3 +54,4 @@ tasks.processResources {
 }
 
 configureFallingTreesPublishing("fallingtrees-fabric")
+configureModPublish("fabric")

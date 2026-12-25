@@ -1,10 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
-plugins {
-	alias(libs.plugins.publish.mod) apply false
-}
-
 allprojects {
-	group = "dev.pandasystems"
-	version = "1.0.0-SNAPSHOT"
+	group = property("mod_group").toString()
+	version = providers.gradleProperty("publish_version")
+		.orElse("${property("mod_version")}+${property("minecraft_version")}-SNAPSHOT")
+		.get()
 }

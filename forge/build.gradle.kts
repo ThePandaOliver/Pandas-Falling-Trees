@@ -59,3 +59,4 @@ tasks.processResources {
 }
 
 configureFallingTreesPublishing("fallingtrees-forge")
+configureModPublish("forge")
