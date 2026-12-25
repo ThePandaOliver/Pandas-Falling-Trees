@@ -45,8 +45,11 @@ fun Project.configureModPublish(loader: String) {
 
 	val fallbackChangelog = extractChangelogSection(rootProject.file("CHANGELOG.md"), modVersion)
 
+	val publishArchiveTaskName = listOf("remapJar", "reobfJar", "shadowJar")
+		.first { it in tasks.names }
+
 	extensions.configure<ModPublishExtension> {
-		file.set(tasks.named<AbstractArchiveTask>("shadowJar").flatMap { it.archiveFile })
+		file.set(tasks.named<AbstractArchiveTask>(publishArchiveTaskName).flatMap { it.archiveFile })
 		changelog.set(providers.environmentVariable("RELEASE_CHANGELOG").orElse(fallbackChangelog))
 		type.set(resolveReleaseType(modVersion))
 		modLoaders.add(loader.lowercase())
