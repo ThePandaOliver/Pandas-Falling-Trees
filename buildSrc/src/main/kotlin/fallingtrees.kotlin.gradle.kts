@@ -19,6 +19,14 @@ repositories {
 		}
 	}
 
+	maven {
+		name = "PandaLibCloudsmith"
+		url = uri("https://dl.cloudsmith.io/public/thepandaoliver/pandalib/maven/")
+		content {
+			includeGroup("dev.pandasystems")
+		}
+	}
+
 	listOfNotNull(
 		providers.environmentVariable("CLOUDSMITH_RELEASES_URL").orNull?.trim()?.takeIf { it.isNotEmpty() },
 		providers.environmentVariable("CLOUDSMITH_SNAPSHOTS_URL").orNull?.trim()?.takeIf { it.isNotEmpty() },
