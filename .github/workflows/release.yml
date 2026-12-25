@@ -86,6 +86,11 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           PUBLISH_DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
+          CLOUDSMITH_RELEASES_URL: ${{ secrets.CLOUDSMITH_RELEASES_URL }}
+          CLOUDSMITH_SNAPSHOTS_URL: ${{ secrets.CLOUDSMITH_SNAPSHOTS_URL }}
+          CLOUDSMITH_URL: ${{ secrets.CLOUDSMITH_URL }}
+          CLOUDSMITH_USER: ${{ secrets.CLOUDSMITH_USER }}
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
