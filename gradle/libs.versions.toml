@@ -40,5 +40,5 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 publish-mod = { id = "me.modmuss50.mod-publish-plugin", version.ref = "publish-mod" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
+fabric-loom = { id = "net.fabricmc.fabric-loom-remap", version.ref = "fabric-loom" }
 neoforge-moddev = { id = "net.neoforged.moddev", version.ref = "neoforge-moddev" }

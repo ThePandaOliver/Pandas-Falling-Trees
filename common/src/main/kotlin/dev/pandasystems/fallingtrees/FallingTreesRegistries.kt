@@ -16,8 +16,8 @@ object FallingTreesRegistries {
 
 	// ---- Sound ----
 
-	val treeFallSound = soundRegister.register(id(modId, "tree_fall")) { SoundEvent.createVariableRangeEvent(it.identifier()) }
-	val treeImpactSound = soundRegister.register(id(modId, "tree_impact")) { SoundEvent.createVariableRangeEvent(it.identifier()) }
+	val treeFallSound = soundRegister.register(id(modId, "tree_fall")) { SoundEvent.createVariableRangeEvent(it.location()) }
+	val treeImpactSound = soundRegister.register(id(modId, "tree_impact")) { SoundEvent.createVariableRangeEvent(it.location()) }
 
 	// ---- Entity ----
 
@@ -29,7 +29,7 @@ object FallingTreesRegistries {
 			.updateInterval(1)
 			.noSave()
 			.fireImmune()
-			.build(it)
+			.build(it.location().toString())
 	}
 
 	fun register() {

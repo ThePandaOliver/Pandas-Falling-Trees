@@ -7,6 +7,7 @@ import dev.pandasystems.fallingtrees.tree.TreeRegistry
 import dev.pandasystems.pandalib.core.handles.Identifier
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
@@ -15,22 +16,17 @@ import net.minecraft.sounds.SoundSource
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
-import net.minecraft.world.entity.InterpolationHandler
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Explosion
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.level.storage.ValueInput
-import net.minecraft.world.level.storage.ValueOutput
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
-import org.joml.Quaternionfc
 import org.joml.Vector3d
 import org.joml.Vector3f
-import org.joml.Vector3fc
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -45,7 +41,7 @@ import kotlin.math.sqrt
  */
 class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	companion object {
-		val DATA_FALL_DIRECTION: EntityDataAccessor<Vector3fc> =
+		val DATA_FALL_DIRECTION: EntityDataAccessor<Vector3f> =
 			SynchedEntityData.defineId(TreeEntity::class.java, EntityDataSerializers.VECTOR3)
 
 		val DATA_BLOCKS_STRING: EntityDataAccessor<String> =
@@ -54,7 +50,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		val DATA_TREE_DEFINITION_ID: EntityDataAccessor<String> =
 			SynchedEntityData.defineId(TreeEntity::class.java, EntityDataSerializers.STRING)
 
-		val DATA_ROTATION: EntityDataAccessor<Quaternionfc> =
+		val DATA_ROTATION: EntityDataAccessor<Quaternionf> =
 			SynchedEntityData.defineId(TreeEntity::class.java, EntityDataSerializers.QUATERNION)
 
 		val DATA_ORIGIN: EntityDataAccessor<BlockPos> =
@@ -137,7 +133,10 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	private var lastSentRotation = Quaternionf()
 
 	// Client only
-	private val interpolationHandler = InterpolationHandler(this, 2)
+	private var lerpSteps = 0
+	private var lerpX = 0.0
+	private var lerpY = 0.0
+	private var lerpZ = 0.0
 	private val targetRotation = Quaternionf()
 	private val prevRotation = Quaternionf()
 	private val currentRotation = Quaternionf()
@@ -149,12 +148,19 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		isNoGravity = true
 	}
 
-	override fun getInterpolation(): InterpolationHandler = interpolationHandler
+	override fun lerpTo(x: Double, y: Double, z: Double, yRot: Float, xRot: Float, steps: Int) {
+		lerpX = x
+		lerpY = y
+		lerpZ = z
+		lerpSteps = 2
+	}
 
 	fun getInterpolatedRotation(partialTick: Float, out: Quaternionf): Quaternionf =
 		prevRotation.slerp(currentRotation, partialTick, out)
 
-	override fun makeBoundingBox(position: Vec3): AABB {
+	override fun makeBoundingBox(): AABB = makeBoundingBox(position())
+
+	private fun makeBoundingBox(position: Vec3): AABB {
 		val e = if (boundsExpand > 0.0) boundsExpand else 0.25
 		return AABB(
 			position.x - e, position.y - e, position.z - e,
@@ -181,7 +187,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		treeDefinition = definition
 		this.fallDirection = fallDirection
 		rebuildGeometryBounds()
-		entityData.set(DATA_TREE_DEFINITION_ID, definition.id.toShortString())
+		entityData.set(DATA_TREE_DEFINITION_ID, definition.id.toString())
 
 		pendingDrops.clear()
 		pendingDrops.addAll(drops)
@@ -368,14 +374,18 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 
 		val currentLevel = level()
 		if (currentLevel.isClientSide) {
-			// The interpolation handler moves the position by itself (it never calls a per-step hook),
-			// so the rotation is eased here, over the same two ticks.
 			prevRotation.set(currentRotation)
 			if (rotationSteps > 0) {
 				currentRotation.slerp(targetRotation, 1.0f / rotationSteps)
 				rotationSteps--
 			}
-			interpolationHandler.interpolate()
+			if (lerpSteps > 0) {
+				val nextX = x + (lerpX - x) / lerpSteps
+				val nextY = y + (lerpY - y) / lerpSteps
+				val nextZ = z + (lerpZ - z) / lerpSteps
+				lerpSteps--
+				setPos(nextX, nextY, nextZ)
+			}
 			boundingBox = makeBoundingBox(position())
 			return
 		}
@@ -492,7 +502,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 			damageCooldown[entity.uuid] = totalTicks
 			val speedRatio = (hitSpeed / 0.7).coerceIn(0.25, 1.25).toFloat()
 			val rawDamage = (config.baseFallingTreeDamage + trunkBlockCount * config.damagePerTrunkBlock) * speedRatio
-			entity.hurtServer(serverLevel, damageSource, rawDamage.coerceIn(1.0f, config.maxFallingTreeDamage))
+			entity.hurt(damageSource, rawDamage.coerceIn(1.0f, config.maxFallingTreeDamage))
 			val len = max(1.0e-4, hypot(hitDx, hitDz))
 			entity.push(hitDx / len * 0.35, 0.15, hitDz / len * 0.35)
 		}
@@ -688,15 +698,11 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		pendingDrops.clear()
 	}
 
-	override fun hurtServer(
-		level: ServerLevel,
-		source: DamageSource,
-		damage: Float
-	): Boolean = false
+	override fun hurt(source: DamageSource, damage: Float): Boolean = false
 
-	override fun readAdditionalSaveData(input: ValueInput) {}
+	override fun readAdditionalSaveData(compound: CompoundTag) {}
 
-	override fun addAdditionalSaveData(output: ValueOutput) {}
+	override fun addAdditionalSaveData(compound: CompoundTag) {}
 
 	private fun encodeBlocksToString(map: Map<BlockPos, BlockState>): String {
 		val sb = StringBuilder()

@@ -11,18 +11,14 @@ object TreeBlocks {
 	val GROUND: BlockMatcher = BlockMatcher.ofTags(
 		BlockTags.DIRT,
 		BlockTags.SAND,
-		BlockTags.MUD,
-		BlockTags.MOSS_BLOCKS,
 		BlockTags.NYLIUM,
 		BlockTags.TERRACOTTA,
 		BlockTags.BASE_STONE_OVERWORLD,
 		BlockTags.BASE_STONE_NETHER,
-		BlockTags.SUPPORTS_VEGETATION,
-		BlockTags.SUPPORTS_MANGROVE_PROPAGULE,
-		BlockTags.SUPPORTS_CACTUS,
-		BlockTags.SUPPORTS_BAMBOO,
-		BlockTags.SUPPORTS_CHORUS_PLANT
+		BlockTags.BAMBOO_PLANTABLE_ON
 	) or BlockMatcher.ofBlocks(
+		Blocks.MUD,
+		Blocks.MOSS_BLOCK,
 		Blocks.NETHERRACK,
 		Blocks.SOUL_SAND,
 		Blocks.SOUL_SOIL,

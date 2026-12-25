@@ -2,6 +2,7 @@ package dev.pandasystems.fallingtrees.client.rendering
 
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.world.level.EmptyBlockGetter
 import net.minecraft.world.level.block.state.BlockState
 import kotlin.math.max
 
@@ -40,7 +41,7 @@ class TreeShape(val version: Int, treeBlocks: Map<BlockPos, BlockState>) {
 		val queues = Array(FULL_LIGHT + 1) { ArrayDeque<BlockPos>() }
 		fun spread(pos: BlockPos, from: Int) {
 			val current = light[pos] ?: return
-			val next = from - max(1, blocks[pos]?.lightDampening ?: 0)
+			val next = from - max(1, blocks[pos]?.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ?: 0)
 			if (next > current) {
 				light[pos] = next
 				queues[next].add(pos)

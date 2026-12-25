@@ -22,10 +22,7 @@ object TreeRegistry {
 		Blocks.COCOA,
 		Blocks.BEE_NEST,
 		Blocks.SHROOMLIGHT,
-		Blocks.MOSS_CARPET,
-		Blocks.PALE_MOSS_CARPET,
-		Blocks.PALE_HANGING_MOSS,
-		Blocks.CREAKING_HEART
+		Blocks.MOSS_CARPET
 	)
 
 	val BAMBOO: TreeDefinition = TreeDefinition(
@@ -37,8 +34,7 @@ object TreeRegistry {
 	val CACTUS: TreeDefinition = TreeDefinition(
 		id = id(modId, "cactus"),
 		shape = TrunkShape.COLUMN,
-		logs = BlockMatcher.ofBlocks(Blocks.CACTUS),
-		decorations = BlockMatcher.ofBlocks(Blocks.CACTUS_FLOWER)
+		logs = BlockMatcher.ofBlocks(Blocks.CACTUS)
 	)
 
 	/** The stem is the trunk and the cap blocks are the canopy. */
