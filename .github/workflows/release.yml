@@ -86,7 +86,9 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           PUBLISH_DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
-        run: ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+        run: |
+          chmod +x gradlew
+          ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Publish Maven release to Cloudsmith
         if: ${{ inputs.dry_run == false }}
@@ -99,6 +101,7 @@ jobs:
             echo "Cloudsmith secrets not set, skipping."
             exit 0
           fi
+          chmod +x gradlew
           ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Create GitHub Release
