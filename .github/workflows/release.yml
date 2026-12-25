@@ -31,6 +31,10 @@ on:
         description: "Sync README.md to Modrinth & generate CurseForge README"
         type: boolean
         default: true
+      force_branches:
+        description: "Optional: space-separated branches to force (or 'all'), ignoring existing tags"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -62,6 +66,8 @@ jobs:
 
       - name: Scan branches for unreleased version bumps
         id: scan
+        env:
+          FORCE_BRANCHES: ${{ inputs.force_branches }}
         run: kotlinc -script .github/scripts/detect-releases.main.kts
 
   publish:

@@ -33,10 +33,19 @@ fun jsonEscape(value: String): String = buildString {
 	append('"')
 }
 
-val branches = System.getenv("RELEASE_BRANCHES")
-	?.split(Regex("\\s+"))
-	?.filter { it.isNotBlank() }
-	.orEmpty()
+val forceInput = System.getenv("FORCE_BRANCHES")?.trim().orEmpty()
+val forceAll = forceInput.equals("all", ignoreCase = true)
+val forcedBranches = if (forceAll || forceInput.isEmpty()) emptySet()
+else forceInput.split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+
+val branches = if (forcedBranches.isNotEmpty()) {
+	forcedBranches.toList()
+} else {
+	System.getenv("RELEASE_BRANCHES")
+		?.split(Regex("\\s+"))
+		?.filter { it.isNotBlank() }
+		.orEmpty()
+}
 
 val toRelease = mutableListOf<ReleaseTarget>()
 
@@ -65,13 +74,14 @@ for (branch in branches) {
 		continue
 	}
 
-	if (modVersion.endsWith("-SNAPSHOT")) {
+	val isForced = forceAll || branch in forcedBranches
+	if (!isForced && modVersion.endsWith("-SNAPSHOT")) {
 		println("Skipping $branch: $modVersion is a SNAPSHOT.")
 		continue
 	}
 
 	val tag = "v$modVersion+$mcVersion"
-	if (git("rev-parse", "-q", "--verify", "refs/tags/$tag").first == 0) {
+	if (!isForced && git("rev-parse", "-q", "--verify", "refs/tags/$tag").first == 0) {
 		println("Skipping $branch: tag $tag already exists.")
 		continue
 	}
