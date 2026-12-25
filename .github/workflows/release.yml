@@ -1,0 +1,164 @@
+name: Release Mod
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (build & validate without publishing, tagging, or posting to Discord)"
+        type: boolean
+        default: true
+      announce_discord:
+        description: "Send a single summary announcement to Discord"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  # Explicit list of branches eligible for release (add/remove branches here)
+  RELEASE_BRANCHES: "master mc/1.20.1 mc/1.21.1 mc/26.1.2 mc/26.2 mc/26.3"
+  MODRINTH_SLUG: "pandas-falling-trees"
+  CURSEFORGE_SLUG: "pandas-falling-trees"
+
+jobs:
+  detect:
+    name: Detect Bumped Versions
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.scan.outputs.matrix }}
+      has_releases: ${{ steps.scan.outputs.has_releases }}
+    steps:
+      - name: Checkout repository (full history & tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch release branches
+        run: |
+          for branch in $RELEASE_BRANCHES; do
+            git fetch origin "$branch" 2>/dev/null || echo "Branch '$branch' not found on origin, skipping."
+          done
+
+      - name: Scan branches for unreleased version bumps
+        id: scan
+        run: kotlin .github/scripts/detect-releases.main.kts
+
+  publish:
+    name: Release ${{ matrix.tag }} (${{ matrix.branch }})
+    needs: detect
+    if: needs.detect.outputs.has_releases == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
+    steps:
+      - name: Checkout ${{ matrix.branch }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Extract changelog for ${{ matrix.mod_version }}
+        env:
+          MOD_VERSION: ${{ matrix.mod_version }}
+          RELEASE_BRANCH: ${{ matrix.branch }}
+        run: kotlin .github/scripts/extract-changelog.main.kts
+
+      - name: Build and publish to CurseForge & Modrinth
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          PUBLISH_DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
+        run: ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+
+      - name: Publish Maven release to Cloudsmith
+        if: ${{ inputs.dry_run == false && secrets.CLOUDSMITH_API_KEY != '' }}
+        env:
+          CLOUDSMITH_URL: ${{ secrets.CLOUDSMITH_RELEASES_URL || secrets.CLOUDSMITH_URL }}
+          CLOUDSMITH_USER: ${{ secrets.CLOUDSMITH_USER }}
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        run: ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+
+      - name: Create GitHub Release
+        id: gh_release
+        if: ${{ inputs.dry_run == false }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ matrix.tag }}" \
+            fabric/build/libs/fallingtrees-fabric-*.jar \
+            neoforge/build/libs/fallingtrees-neoforge-*.jar \
+            --target "${{ matrix.branch }}" \
+            --title "Panda's Falling Trees ${{ matrix.mod_version }} (MC ${{ matrix.mc_version }})" \
+            --notes-file release_changelog.md
+          echo "url=https://github.com/${{ github.repository }}/releases/tag/${{ matrix.tag }}" >> "$GITHUB_OUTPUT"
+
+      - name: Save release metadata for Discord
+        env:
+          RELEASE_BRANCH: ${{ matrix.branch }}
+          MOD_VERSION: ${{ matrix.mod_version }}
+          MC_VERSION: ${{ matrix.mc_version }}
+          RELEASE_TAG: ${{ matrix.tag }}
+          GITHUB_RELEASE_URL: ${{ steps.gh_release.outputs.url }}
+        run: kotlin .github/scripts/save-release-meta.main.kts
+
+      - name: Upload release metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-meta-${{ matrix.mc_version }}
+          path: release-meta/*.json
+          retention-days: 1
+
+  notify-discord:
+    name: Announce on Discord
+    needs: publish
+    if: ${{ success() && inputs.announce_discord != false && inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@v4
+
+      - name: Download all release metadata
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-meta-*
+          path: release-meta
+          merge-multiple: true
+
+      - name: Post single combined Discord announcement
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: kotlin .github/scripts/notify-discord.main.kts
+
+  sync-readme:
+    name: Sync Modrinth README
+    needs: publish
+    if: ${{ success() && inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Sync README.md to Modrinth & generate CurseForge README
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: kotlin .github/scripts/sync-modrinth-readme.main.kts
+
+      - name: Upload CurseForge README artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: curseforge-readme
+          path: curseforge_readme.md
+          retention-days: 14

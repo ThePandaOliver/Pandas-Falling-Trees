@@ -7,6 +7,7 @@ dependencies {
 	implementation(pluginDep(libs.plugins.kotlin.serialization))
 	implementation(pluginDep(libs.plugins.ksp))
 	implementation(pluginDep(libs.plugins.shadow))
+	implementation(pluginDep(libs.plugins.publish.mod))
 	implementation(pluginDep(libs.plugins.fabric.loom))
 	implementation(pluginDep(libs.plugins.neoforge.moddev))
 }
