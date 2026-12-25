@@ -73,12 +73,12 @@ dependencies {
 
 extensions.configure<JavaPluginExtension> {
 	toolchain {
-		languageVersion.set(JavaLanguageVersion.of(25))
+		languageVersion.set(JavaLanguageVersion.of(17))
 	}
 }
 
 extensions.configure<KotlinJvmProjectExtension> {
-	jvmToolchain(25)
+	jvmToolchain(17)
 }
 
 configureRootBuildCopy(tasks.named<Jar>("jar"))
