@@ -65,6 +65,8 @@ fun Project.configureModPublish(loader: String) {
 				projectId.set(curseforgeId)
 				accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
 				minecraftVersions.add(mcVersion)
+				clientRequired.set(true)
+				serverRequired.set(true)
 				requires("pandalib")
 				if (loader.equals("fabric", ignoreCase = true)) {
 					requires("fabric-api")
