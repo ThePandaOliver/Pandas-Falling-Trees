@@ -38,9 +38,13 @@ jobs:
           echo "version=${BASE_VERSION}+${MC_VERSION}-SNAPSHOT" >> "$GITHUB_OUTPUT"
 
       - name: Publish Maven artifacts to Cloudsmith (Snapshots)
-        if: ${{ secrets.CLOUDSMITH_API_KEY != '' }}
         env:
           CLOUDSMITH_URL: ${{ secrets.CLOUDSMITH_SNAPSHOTS_URL || secrets.CLOUDSMITH_URL }}
           CLOUDSMITH_USER: ${{ secrets.CLOUDSMITH_USER }}
           CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
-        run: ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ steps.ver.outputs.version }}"
+        run: |
+          if [ -z "$CLOUDSMITH_API_KEY" ] || [ -z "$CLOUDSMITH_URL" ]; then
+            echo "Cloudsmith secrets not set, skipping."
+            exit 0
+          fi
+          ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ steps.ver.outputs.version }}"
