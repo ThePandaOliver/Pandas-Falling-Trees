@@ -19,17 +19,17 @@ loom {
 	runs {
 		named("client") {
 			client()
-			configName = "Fabric Client"
+			displayName = "Fabric Client"
 			ideConfigFolder = "Fabric"
-			ideConfigGenerated(true)
-			runDir("../.runs/client")
+			generateRunConfig = true
+			runDirectory = rootProject.file(".runs/client")
 		}
 		named("server") {
 			server()
-			configName = "Fabric Server"
+			displayName = "Fabric Server"
 			ideConfigFolder = "Fabric"
-			ideConfigGenerated(true)
-			runDir("../.runs/server")
+			generateRunConfig = true
+			runDirectory = rootProject.file(".runs/server")
 		}
 	}
 }
@@ -54,3 +54,4 @@ tasks.processResources {
 }
 
 configureFallingTreesPublishing("fallingtrees-fabric")
+configureModPublish("fabric")
