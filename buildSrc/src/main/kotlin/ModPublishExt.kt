@@ -60,7 +60,16 @@ fun Project.configureModPublish(loader: String) {
 				.orElse(true)
 		)
 
-		if (curseforgeId.isNotEmpty()) {
+		val enableCurseforge = providers.environmentVariable("PUBLISH_CURSEFORGE")
+			.map { !it.equals("false", ignoreCase = true) }
+			.orElse(true)
+			.get()
+		val enableModrinth = providers.environmentVariable("PUBLISH_MODRINTH")
+			.map { !it.equals("false", ignoreCase = true) }
+			.orElse(true)
+			.get()
+
+		if (enableCurseforge && curseforgeId.isNotEmpty()) {
 			curseforge {
 				projectId.set(curseforgeId)
 				accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
@@ -74,7 +83,7 @@ fun Project.configureModPublish(loader: String) {
 			}
 		}
 
-		if (modrinthId.isNotEmpty()) {
+		if (enableModrinth && modrinthId.isNotEmpty()) {
 			modrinth {
 				projectId.set(modrinthId)
 				accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
