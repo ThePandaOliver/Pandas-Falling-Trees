@@ -107,7 +107,7 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 			val relativePos = entry.relativePos
 			poseStack.pushPose()
 			poseStack.translate(relativePos.x.toDouble() - 0.5, relativePos.y.toDouble(), relativePos.z.toDouble() - 0.5)
-			submitNodeCollector.submitMovingBlock(poseStack, entry.movingBlockRenderState, state.outlineColor)
+			submitNodeCollector.submitMovingBlock(poseStack, entry.movingBlockRenderState)
 			poseStack.popPose()
 		}
 		poseStack.popPose()
@@ -120,14 +120,25 @@ class TreeRenderer(context: EntityRendererProvider.Context) : EntityRenderer<Tre
 				state.rotation.transform(moved)
 				poseStack.pushPose()
 				poseStack.translate(moved.x.toDouble() - 0.5, moved.y.toDouble() - 0.5, moved.z.toDouble() - 0.5)
-				submitNodeCollector.submitShapeOutline(
-					poseStack,
-					UNIT_BLOCK_SHAPE,
-					linesType,
-					COLOR_COLLIDER_BOX,
-					2.5f,
-					false
-				)
+				submitNodeCollector.submitCustomGeometry(poseStack, linesType) { pose, consumer ->
+					UNIT_BLOCK_SHAPE.forAllEdges { x1, y1, z1, x2, y2, z2 ->
+						val dx = (x2 - x1).toFloat()
+						val dy = (y2 - y1).toFloat()
+						val dz = (z2 - z1).toFloat()
+						val len = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-6f)
+						val nx = dx / len
+						val ny = dy / len
+						val nz = dz / len
+						consumer.addVertex(pose, x1.toFloat(), y1.toFloat(), z1.toFloat())
+							.setColor(COLOR_COLLIDER_BOX)
+							.setNormal(pose, nx, ny, nz)
+							.setLineWidth(2.5f)
+						consumer.addVertex(pose, x2.toFloat(), y2.toFloat(), z2.toFloat())
+							.setColor(COLOR_COLLIDER_BOX)
+							.setNormal(pose, nx, ny, nz)
+							.setLineWidth(2.5f)
+					}
+				}
 				poseStack.popPose()
 			}
 		}
