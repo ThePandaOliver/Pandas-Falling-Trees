@@ -79,7 +79,15 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           PUBLISH_DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
-        run: ./gradlew :fabric:publishMods :neoforge:publishMods
+        run: ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+
+      - name: Publish Maven release to Cloudsmith
+        if: ${{ inputs.dry_run == false && secrets.CLOUDSMITH_API_KEY != '' }}
+        env:
+          CLOUDSMITH_URL: ${{ secrets.CLOUDSMITH_RELEASES_URL || secrets.CLOUDSMITH_URL }}
+          CLOUDSMITH_USER: ${{ secrets.CLOUDSMITH_USER }}
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        run: ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Create GitHub Release
         id: gh_release

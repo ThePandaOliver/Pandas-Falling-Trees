@@ -19,6 +19,18 @@ fun Project.configureFallingTreesPublishing(artifactId: String) {
 				name = "LocalRepo"
 				url = uri(providers.gradleProperty("LocalRepo").getOrElse("${rootProject.layout.buildDirectory.get()}/repo"))
 			}
+
+			val cloudsmithUrl = providers.environmentVariable("CLOUDSMITH_URL").orNull?.trim().orEmpty()
+			if (cloudsmithUrl.isNotEmpty()) {
+				maven {
+					name = "Cloudsmith"
+					url = uri(cloudsmithUrl)
+					credentials {
+						username = providers.environmentVariable("CLOUDSMITH_USER").orElse("token").get()
+						password = providers.environmentVariable("CLOUDSMITH_API_KEY").orElse("").get()
+					}
+				}
+			}
 		}
 	}
 }
