@@ -23,27 +23,36 @@ fun jsonEscape(value: String): String = buildString {
 }
 
 fun extractJsonString(json: String, key: String): String {
-	val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:\\.|[^"\\])*)"""")
-	val raw = regex.find(json)?.groupValues?.get(1) ?: return ""
-	return buildString {
-		var i = 0
-		while (i < raw.length) {
-			if (raw[i] == '\\' && i + 1 < raw.length) {
-				when (raw[i + 1]) {
-					'n' -> append('\n')
-					'r' -> append('\r')
-					't' -> append('\t')
-					'"' -> append('"')
-					'\\' -> append('\\')
-					else -> append(raw[i + 1])
-				}
-				i += 2
-			} else {
-				append(raw[i])
-				i++
+	val keyToken = "\"$key\""
+	val keyIdx = json.indexOf(keyToken)
+	if (keyIdx == -1) return ""
+	val colonIdx = json.indexOf(':', keyIdx + keyToken.length)
+	if (colonIdx == -1) return ""
+	val startQuote = json.indexOf('"', colonIdx + 1)
+	if (startQuote == -1) return ""
+
+	val sb = StringBuilder()
+	var i = startQuote + 1
+	while (i < json.length) {
+		val ch = json[i]
+		if (ch == '\\' && i + 1 < json.length) {
+			when (json[i + 1]) {
+				'n' -> sb.append('\n')
+				'r' -> sb.append('\r')
+				't' -> sb.append('\t')
+				'"' -> sb.append('"')
+				'\\' -> sb.append('\\')
+				else -> sb.append(json[i + 1])
 			}
+			i += 2
+		} else if (ch == '"') {
+			break
+		} else {
+			sb.append(ch)
+			i++
 		}
 	}
+	return sb.toString()
 }
 
 val webhook = System.getenv("DISCORD_WEBHOOK")?.trim().orEmpty()
