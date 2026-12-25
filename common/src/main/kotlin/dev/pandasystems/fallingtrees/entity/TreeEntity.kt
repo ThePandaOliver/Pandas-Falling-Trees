@@ -16,6 +16,7 @@ import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.InterpolationHandler
+import net.minecraft.world.entity.LinearInterpolationHandler
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Explosion
@@ -137,7 +138,6 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 	private var lastSentRotation = Quaternionf()
 
 	// Client only
-	private val interpolationHandler = InterpolationHandler(this, 2)
 	private val targetRotation = Quaternionf()
 	private val prevRotation = Quaternionf()
 	private val currentRotation = Quaternionf()
@@ -149,7 +149,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 		isNoGravity = true
 	}
 
-	override fun getInterpolation(): InterpolationHandler = interpolationHandler
+	override fun createInterpolationHandler(): InterpolationHandler = LinearInterpolationHandler.create(this, 2)
 
 	fun getInterpolatedRotation(partialTick: Float, out: Quaternionf): Quaternionf =
 		prevRotation.slerp(currentRotation, partialTick, out)
@@ -375,7 +375,7 @@ class TreeEntity(type: EntityType<*>, level: Level) : Entity(type, level) {
 				currentRotation.slerp(targetRotation, 1.0f / rotationSteps)
 				rotationSteps--
 			}
-			interpolationHandler.interpolate()
+			interpolation.interpolate()
 			boundingBox = makeBoundingBox(position())
 			return
 		}
