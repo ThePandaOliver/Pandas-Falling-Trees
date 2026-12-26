@@ -34,9 +34,8 @@ jobs:
         run: |
           MOD_VERSION=$(grep -E '^mod_version\s*=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
           MC_VERSION=$(grep -E '^minecraft_version\s*=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
-          # Keep only major.minor (no patch version) for Cloudsmith snapshots
-          MAJOR_MINOR=$(echo "$MOD_VERSION" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')
-          echo "version=${MAJOR_MINOR}+${MC_VERSION}-SNAPSHOT" >> "$GITHUB_OUTPUT"
+          BASE_VERSION="${MOD_VERSION%-SNAPSHOT}"
+          echo "version=${BASE_VERSION}+${MC_VERSION}-SNAPSHOT" >> "$GITHUB_OUTPUT"
 
       - name: Publish Maven artifacts to Cloudsmith (Snapshots)
         env:
