@@ -152,7 +152,7 @@ jobs:
             exit 0
           fi
           chmod +x gradlew
-          ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+          ./gradlew publishAllPublicationsToCloudsmithRepository --max-workers=2 -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Create GitHub Release
         id: gh_release
