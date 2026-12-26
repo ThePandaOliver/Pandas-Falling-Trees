@@ -15,6 +15,18 @@ on:
         description: "Publish to Modrinth"
         type: boolean
         default: true
+      publish_fabric:
+        description: "Include Fabric loader"
+        type: boolean
+        default: true
+      publish_neoforge:
+        description: "Include NeoForge loader"
+        type: boolean
+        default: true
+      publish_forge:
+        description: "Include Forge loader"
+        type: boolean
+        default: true
       publish_cloudsmith:
         description: "Publish Maven release to Cloudsmith"
         type: boolean
@@ -31,10 +43,6 @@ on:
         description: "Sync README.md to Modrinth & generate CurseForge README"
         type: boolean
         default: true
-      force_branches:
-        description: "Branches to run (e.g. 'mc/1.20.1', 'master mc/1.21.1', or 'all'). Blank = auto-detect"
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -66,8 +74,6 @@ jobs:
 
       - name: Scan branches for unreleased version bumps
         id: scan
-        env:
-          FORCE_BRANCHES: ${{ inputs.force_branches }}
         run: kotlinc -script .github/scripts/detect-releases.main.kts
 
   publish:
@@ -77,7 +83,6 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
     steps:
       - name: Checkout ${{ matrix.branch }}
@@ -115,6 +120,9 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           PUBLISH_CURSEFORGE: ${{ inputs.publish_curseforge != false && 'true' || 'false' }}
           PUBLISH_MODRINTH: ${{ inputs.publish_modrinth != false && 'true' || 'false' }}
+          PUBLISH_FABRIC: ${{ inputs.publish_fabric != false && 'true' || 'false' }}
+          PUBLISH_NEOFORGE: ${{ inputs.publish_neoforge != false && 'true' || 'false' }}
+          PUBLISH_FORGE: ${{ inputs.publish_forge != false && 'true' || 'false' }}
           PUBLISH_DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
           CLOUDSMITH_RELEASES_URL: ${{ secrets.CLOUDSMITH_RELEASES_URL }}
           CLOUDSMITH_SNAPSHOTS_URL: ${{ secrets.CLOUDSMITH_SNAPSHOTS_URL }}
@@ -123,7 +131,7 @@ jobs:
           CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew publishMods --max-workers=2 -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+          ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Publish Maven release to Cloudsmith
         if: ${{ inputs.dry_run == false && inputs.publish_cloudsmith != false }}
@@ -137,7 +145,7 @@ jobs:
             exit 0
           fi
           chmod +x gradlew
-          ./gradlew publishAllPublicationsToCloudsmithRepository --max-workers=2 -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+          ./gradlew publishAllPublicationsToCloudsmithRepository -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Create GitHub Release
         id: gh_release
@@ -145,14 +153,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          shopt -s nullglob
-          JARS=()
-          for f in fabric/build/libs/fallingtrees-fabric-*.jar neoforge/build/libs/fallingtrees-neoforge-*.jar forge/build/libs/fallingtrees-forge-*.jar; do
-            [[ "$f" == *-dev.jar || "$f" == *-dev-shadow.jar || "$f" == *-sources.jar ]] && continue
-            JARS+=("$f")
-          done
           gh release create "${{ matrix.tag }}" \
-            "${JARS[@]}" \
+            fabric/build/libs/fallingtrees-fabric-*.jar \
+            neoforge/build/libs/fallingtrees-neoforge-*.jar \
             --target "${{ matrix.branch }}" \
             --title "Panda's Falling Trees ${{ matrix.mod_version }} (MC ${{ matrix.mc_version }})" \
             --notes-file release_changelog.md
