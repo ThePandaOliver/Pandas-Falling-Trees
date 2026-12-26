@@ -33,10 +33,19 @@ fun jsonEscape(value: String): String = buildString {
 	append('"')
 }
 
-val branches = System.getenv("RELEASE_BRANCHES")
-	?.split(Regex("\\s+"))
-	?.filter { it.isNotBlank() }
-	.orEmpty()
+val forceInput = System.getenv("FORCE_BRANCHES")?.trim().orEmpty()
+val forceAll = forceInput.equals("all", ignoreCase = true)
+val forcedBranches = if (forceAll || forceInput.isEmpty()) emptySet()
+else forceInput.split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+
+val branches = if (forcedBranches.isNotEmpty()) {
+	forcedBranches.toList()
+} else {
+	System.getenv("RELEASE_BRANCHES")
+		?.split(Regex("\\s+"))
+		?.filter { it.isNotBlank() }
+		.orEmpty()
+}
 
 val toRelease = mutableListOf<ReleaseTarget>()
 
@@ -58,26 +67,52 @@ for (branch in branches) {
 			line.substring(0, idx).trim() to line.substring(idx + 1).trim()
 		}
 
-	val modVersion = props["mod_version"].orEmpty()
+	val rawModVersion = props["mod_version"].orEmpty()
 	val mcVersion = props["minecraft_version"].orEmpty()
-	if (modVersion.isEmpty() || mcVersion.isEmpty()) {
+	if (rawModVersion.isEmpty() || mcVersion.isEmpty()) {
 		println("::warning::Missing mod_version or minecraft_version on $branch, skipping.")
 		continue
 	}
 
-	if (modVersion.endsWith("-SNAPSHOT")) {
-		println("Skipping $branch: $modVersion is a SNAPSHOT.")
+	val isForced = forceAll || branch in forcedBranches
+	if (!isForced && rawModVersion.endsWith("-SNAPSHOT")) {
+		println("Skipping $branch: $rawModVersion is a SNAPSHOT.")
 		continue
 	}
 
-	val tag = "v$modVersion+$mcVersion"
-	if (git("rev-parse", "-q", "--verify", "refs/tags/$tag").first == 0) {
-		println("Skipping $branch: tag $tag already exists.")
+	// Extract major.minor from mod_version (supports "1.0" or "1.0.x")
+	val baseMatch = Regex("""^(\d+\.\d+)""").find(rawModVersion.removeSuffix("-SNAPSHOT"))
+	if (baseMatch == null) {
+		println("::warning::Invalid mod_version '$rawModVersion' on $branch (expected major.minor), skipping.")
 		continue
 	}
+	val majorMinor = baseMatch.groupValues[1]
 
+	// Find all existing tags for this major.minor + mc_version: v<major>.<minor>.<patch>+<mc_version>
+	val tagRegex = Regex("""^v${Regex.escape(majorMinor)}\.(\d+)\+${Regex.escape(mcVersion)}$""")
+	val existingTags = git("tag", "-l", "v$majorMinor.*+$mcVersion").second
+		.lineSequence()
+		.map { it.trim() }
+		.mapNotNull { t -> tagRegex.matchEntire(t)?.let { it.groupValues[1].toInt() to t } }
+		.toList()
+
+	val latest = existingTags.maxByOrNull { it.first }
+	val nextPatch = if (latest == null) {
+		0
+	} else {
+		val (latestPatch, latestTag) = latest
+		val commitsSince = git("rev-list", "--count", "$latestTag..$ref").second.trim().toIntOrNull() ?: 0
+		if (!isForced && commitsSince == 0) {
+			println("Skipping $branch: no new commits since $latestTag.")
+			continue
+		}
+		latestPatch + 1
+	}
+
+	val fullVersion = "$majorMinor.$nextPatch"
+	val tag = "v$fullVersion+$mcVersion"
 	println("Queued $branch for release: $tag")
-	toRelease.add(ReleaseTarget(branch, modVersion, mcVersion, tag))
+	toRelease.add(ReleaseTarget(branch, fullVersion, mcVersion, tag))
 }
 
 val includeJson = toRelease.joinToString(",") { t ->
