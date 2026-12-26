@@ -23,27 +23,36 @@ fun jsonEscape(value: String): String = buildString {
 }
 
 fun extractJsonString(json: String, key: String): String {
-	val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:\\.|[^"\\])*)"""")
-	val raw = regex.find(json)?.groupValues?.get(1) ?: return ""
-	return buildString {
-		var i = 0
-		while (i < raw.length) {
-			if (raw[i] == '\\' && i + 1 < raw.length) {
-				when (raw[i + 1]) {
-					'n' -> append('\n')
-					'r' -> append('\r')
-					't' -> append('\t')
-					'"' -> append('"')
-					'\\' -> append('\\')
-					else -> append(raw[i + 1])
-				}
-				i += 2
-			} else {
-				append(raw[i])
-				i++
+	val keyToken = "\"$key\""
+	val keyIdx = json.indexOf(keyToken)
+	if (keyIdx == -1) return ""
+	val colonIdx = json.indexOf(':', keyIdx + keyToken.length)
+	if (colonIdx == -1) return ""
+	val startQuote = json.indexOf('"', colonIdx + 1)
+	if (startQuote == -1) return ""
+
+	val sb = StringBuilder()
+	var i = startQuote + 1
+	while (i < json.length) {
+		val ch = json[i]
+		if (ch == '\\' && i + 1 < json.length) {
+			when (json[i + 1]) {
+				'n' -> sb.append('\n')
+				'r' -> sb.append('\r')
+				't' -> sb.append('\t')
+				'"' -> sb.append('"')
+				'\\' -> sb.append('\\')
+				else -> sb.append(json[i + 1])
 			}
+			i += 2
+		} else if (ch == '"') {
+			break
+		} else {
+			sb.append(ch)
+			i++
 		}
 	}
+	return sb.toString()
 }
 
 val webhook = System.getenv("DISCORD_WEBHOOK")?.trim().orEmpty()
@@ -65,26 +74,55 @@ if (metaFiles.isEmpty()) {
 	exitProcess(0)
 }
 
-val embeds = metaFiles.take(10).map { file ->
+data class ReleaseMeta(
+	val modVersion: String,
+	val mcVersion: String,
+	val changelog: String,
+	val githubUrl: String,
+)
+
+val releases = metaFiles.map { file ->
 	val raw = file.readText()
-	val modVersion = extractJsonString(raw, "mod_version")
-	val mcVersion = extractJsonString(raw, "mc_version")
-	val changelog = extractJsonString(raw, "changelog")
-	val githubUrl = extractJsonString(raw, "github_url")
+	ReleaseMeta(
+		modVersion = extractJsonString(raw, "mod_version"),
+		mcVersion = extractJsonString(raw, "mc_version"),
+		changelog = extractJsonString(raw, "changelog"),
+		githubUrl = extractJsonString(raw, "github_url"),
+	)
+}
+
+// Group releases that share the same mod_version + changelog into one embed so we don't repeat identical changelogs
+val grouped = releases.groupBy { it.modVersion to it.changelog }.values.take(10)
+val maxDescPerEmbed = (5000 / grouped.size).coerceIn(300, 3500)
+
+val embeds = grouped.map { group ->
+	val first = group.first()
+	val mcVersions = group.map { it.mcVersion }.joinToString(", ")
+	val title = "Panda's Falling Trees ${first.modVersion} — Minecraft $mcVersions"
 
 	val links = buildList {
-		if (githubUrl.isNotEmpty()) add("[GitHub]($githubUrl)")
+		val ghLinks = group.mapNotNull { r -> r.githubUrl.takeIf { it.isNotEmpty() }?.let { r.mcVersion to it } }
+		if (ghLinks.size == 1) {
+			add("[GitHub](${ghLinks.first().second})")
+		} else if (ghLinks.size > 1) {
+			add("GitHub: " + ghLinks.joinToString(", ") { (mc, url) -> "[$mc]($url)" })
+		}
 		if (mrSlug.isNotEmpty()) add("[Modrinth](https://modrinth.com/mod/$mrSlug)")
 		if (cfSlug.isNotEmpty()) add("[CurseForge](https://www.curseforge.com/minecraft/mc-mods/$cfSlug)")
 	}
 
-	var desc = if (changelog.length > 3500) changelog.take(3500) + "\n..." else changelog
-	if (links.isNotEmpty()) {
-		desc += "\n\n" + links.joinToString(" • ")
+	val linkFooter = if (links.isNotEmpty()) "\n\n" + links.joinToString(" • ") else ""
+	val maxChangelogLen = (maxDescPerEmbed - linkFooter.length).coerceAtLeast(200)
+	var desc = if (first.changelog.length > maxChangelogLen) {
+		first.changelog.take(maxChangelogLen - 4).trimEnd() + "\n..."
+	} else {
+		first.changelog
 	}
+	desc += linkFooter
 
-	val urlField = if (githubUrl.isNotEmpty()) """"url":${jsonEscape(githubUrl)},""" else ""
-	"""{"title":${jsonEscape("Panda's Falling Trees $modVersion — Minecraft $mcVersion")},$urlField"description":${jsonEscape(desc)},"color":5763719,"footer":{"text":"Fabric & NeoForge"}}"""
+	val primaryUrl = first.githubUrl
+	val urlField = if (primaryUrl.isNotEmpty()) """"url":${jsonEscape(primaryUrl)},""" else ""
+	"""{"title":${jsonEscape(title)},$urlField"description":${jsonEscape(desc)},"color":5763719,"footer":{"text":"Fabric, NeoForge & Forge"}}"""
 }
 
 val payload = """{"embeds":[${embeds.joinToString(",")}]}"""
