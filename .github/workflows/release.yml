@@ -43,6 +43,10 @@ on:
         description: "Sync README.md to Modrinth & generate CurseForge README"
         type: boolean
         default: true
+      force_branches:
+        description: "Branches to run (e.g. 'mc/1.20.1', 'master mc/1.21.1', or 'all'). Blank = auto-detect"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -74,6 +78,8 @@ jobs:
 
       - name: Scan branches for unreleased version bumps
         id: scan
+        env:
+          FORCE_BRANCHES: ${{ inputs.force_branches }}
         run: kotlinc -script .github/scripts/detect-releases.main.kts
 
   publish:
@@ -83,6 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
     steps:
       - name: Checkout ${{ matrix.branch }}
@@ -131,7 +138,7 @@ jobs:
           CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew publishMods -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
+          ./gradlew publishMods --max-workers=2 -Pmod_version_override="${{ matrix.mod_version }}" -Ppublish_version="${{ matrix.mod_version }}+${{ matrix.mc_version }}"
 
       - name: Publish Maven release to Cloudsmith
         if: ${{ inputs.dry_run == false && inputs.publish_cloudsmith != false }}
