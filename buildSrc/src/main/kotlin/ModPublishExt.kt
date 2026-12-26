@@ -45,6 +45,12 @@ fun Project.configureModPublish(loader: String) {
 
 	val fallbackChangelog = extractChangelogSection(rootProject.file("CHANGELOG.md"), modVersion)
 
+	val loaderEnabled = providers.environmentVariable("PUBLISH_${loader.uppercase()}")
+		.map { !it.equals("false", ignoreCase = true) }
+		.orElse(true)
+		.get()
+	if (!loaderEnabled) return
+
 	val publishArchiveTaskName = listOf("remapJar", "reobfJar", "shadowJar")
 		.first { it in tasks.names }
 
